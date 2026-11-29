@@ -103,7 +103,7 @@ class _StartupScreenState extends State<StartupScreen>
       final response = await Supabase.instance.client
           .from('app_settings')
           .select('key,value')
-          .in('key', [
+          .inFilter('key', [
         'loading_image_1_url',
         'loading_image_2_url',
         'loading_blur_seconds',
