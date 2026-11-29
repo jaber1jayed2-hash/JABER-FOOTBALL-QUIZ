@@ -3,984 +3,511 @@
 <html lang="bn">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Loading Screen Design - JABER FOOTBALL QUIZ</title>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
-* { box-sizing: border-box; }
-
-body {
-    margin: 0;
-    background: #080d0b;
-    color: white;
-    font-family: Arial, sans-serif;
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080d0b;color:#fff;
+ font-family:Arial,sans-serif;padding:20px;
 }
-
-header {
-    background: #101b15;
-    padding: 18px;
-    border-bottom: 2px solid #16c766;
+.container{max-width:700px;margin:auto}
+.card{
+ background:#151d18;border:1px solid #26372c;
+ padding:20px;border-radius:15px;margin-bottom:20px;
 }
-
-h2 { color: #20e879; }
-
-main {
-    max-width: 1100px;
-    margin: auto;
-    padding: 15px;
+h1,h2{color:#27d66b}
+button{
+ background:#27d66b;color:#061008;border:0;
+ padding:13px 16px;border-radius:10px;
+ font-weight:bold;cursor:pointer;width:100%;margin-top:12px;
 }
-
-.card {
-    background: #14221a;
-    border: 1px solid #244a32;
-    border-radius: 12px;
-    padding: 16px;
-    margin: 15px 0;
+button:disabled{opacity:.5}
+input{
+ width:100%;padding:12px;margin:8px 0;
+ background:#080d0b;color:white;border:1px solid #35463a;
+ border-radius:8px;
 }
-
-button {
-    width: 100%;
-    padding: 12px;
-    margin: 8px 0;
-    border: 0;
-    border-radius: 7px;
-    background: #16c766;
-    color: #06130a;
-    font-weight: bold;
-    cursor: pointer;
+img{
+ width:100%;max-height:260px;object-fit:contain;
+ border-radius:10px;margin-top:10px;
+ background:#080d0b;
 }
-
-button.secondary {
-    background: #294b35;
-    color: white;
+label{display:block;margin-top:14px;color:#b9c9be}
+.small{font-size:13px;color:#aab9ae}
+.status{
+ padding:12px;border-radius:8px;margin:12px 0;
+ word-wrap:break-word;white-space:pre-wrap;
 }
-
-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-input {
-    width: 100%;
-    padding: 12px;
-    margin: 8px 0;
-    border-radius: 7px;
-    border: 0;
-    background: #e8eee9;
-    color: #111;
-}
-
-label {
-    display: block;
-    margin-top: 12px;
-    font-weight: bold;
-}
-
-small, .status {
-    color: #b7c8bd;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
-.grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 12px;
-}
-
-.item {
-    background: #1a3022;
-    padding: 12px;
-    border-radius: 10px;
-    border: 1px solid #315b3d;
-}
-
-img {
-    width: 100%;
-    height: 140px;
-    object-fit: contain;
-    background: #0b140e;
-    border-radius: 8px;
-    margin: 8px 0;
-}
-
-.preview {
-    max-width: 220px;
-    height: auto;
-}
-
-.hidden { display: none !important; }
-
-.divider {
-    border: 0;
-    border-top: 1px solid #315b3d;
-    margin: 22px 0;
-}
-
-.numberInput { font-size: 18px; }
-
-.note {
-    background: #1a3022;
-    padding: 12px;
-    border-radius: 8px;
-    color: #b7c8bd;
-}
-
-.statusBox {
-    padding: 12px;
-    border-radius: 8px;
-    background: #1a3022;
-    margin-top: 10px;
-}
+.success{background:#123421;color:#6ff59c}
+.error{background:#40201c;color:#ffb6a9}
+.info{background:#172a35;color:#b9e4ff}
+#work{display:none}
 </style>
 </head>
 
 <body>
+<div class="container">
 
-<header>
-    <h2>⚽ JABER FOOTBALL QUIZ</h2>
-    <p>LOADING SCREEN DESIGN & TIMING MANAGEMENT</p>
-</header>
+<div class="card">
+<h1>JABER FOOTBALL QUIZ</h1>
+<h2>Loading Screen Management</h2>
 
-<main>
+<button onclick="goDashboard()">← Admin Dashboard</button>
 
-    <div class="card">
-        <button class="secondary"
-            onclick="location.href='index.html'">
-            ← Admin Dashboard-এ ফিরে যান
-        </button>
+<div id="authStatus" class="status info">
+Admin Session যাচাই হচ্ছে...
+</div>
+</div>
 
-        <p id="authStatus" class="status">
-            Admin Session যাচাই হচ্ছে...
-        </p>
-    </div>
+<div id="work">
 
-    <div id="work" class="hidden">
+<div class="card">
+<h2>Loading Screen Images</h2>
+<p class="small">
+প্রথম ও দ্বিতীয় Loading Screen-এর ছবি এখান থেকে আপলোড করুন।
+</p>
 
-        <!-- IMAGE MANAGEMENT -->
+<label>Loading Screen Image 1</label>
+<input type="file" id="file1" accept="image/*">
+<img id="preview1" style="display:none">
 
-        <div class="card">
+<label>Loading Screen Image 2</label>
+<input type="file" id="file2" accept="image/*">
+<img id="preview2" style="display:none">
 
-            <h2>🖼️ Loading Screen Images</h2>
+<button id="saveImagesBtn" onclick="saveImages()">
+ছবি আপলোড ও সংরক্ষণ করুন
+</button>
 
-            <p class="status">
-                দুটি Loading image পরিবর্তন ও সংরক্ষণ করুন।
-                সর্বোচ্চ ৫০ MB পর্যন্ত ছবি নির্বাচন করা যাবে।
-            </p>
+<div id="imageStatus"></div>
+</div>
 
-            <label>Loading Image 1</label>
+<div class="card">
+<h2>Loading Screen Timing Settings</h2>
 
-            <input id="file1"
-                type="file"
-                accept="image/*">
+<label>Blur Duration (Seconds)</label>
+<input type="number" id="blurTime" min="0" max="120">
 
-            <img id="preview1"
-                class="preview hidden">
+<label>Clear Duration (Seconds)</label>
+<input type="number" id="clearTime" min="0" max="600">
 
-            <label>Loading Image 2</label>
+<label>Progress Duration (Seconds)</label>
+<input type="number" id="progressTime" min="1" max="600">
 
-            <input id="file2"
-                type="file"
-                accept="image/*">
+<label>Finish Duration (Seconds)</label>
+<input type="number" id="finishTime" min="0" max="600">
 
-            <img id="preview2"
-                class="preview hidden">
+<button onclick="saveTimings()">Timing Settings সংরক্ষণ করুন</button>
 
-            <button id="saveImages">
-                নির্বাচিত ছবি সংরক্ষণ করুন
-            </button>
+<div id="timingStatus"></div>
+</div>
 
-            <p id="imageStatus" class="status"></p>
-
-        </div>
-
-        <!-- TIMING MANAGEMENT -->
-
-        <div class="card">
-
-            <h2>⏱️ Loading Screen Timing Management</h2>
-
-            <p class="note">
-                প্রতিটি সময় সেকেন্ড হিসেবে নির্ধারণ করুন।
-                Save করার পর Flutter অ্যাপ নতুন সেটিংস ব্যবহার করবে।
-            </p>
-
-            <div class="item">
-
-                <label>
-                    Blur থেকে স্পষ্ট হওয়ার সময় (সেকেন্ড)
-                </label>
-
-                <input id="blurTime"
-                    class="numberInput"
-                    type="number"
-                    min="0"
-                    max="120"
-                    step="0.1"
-                    value="2">
-
-                <small>
-                    প্রথম ছবির Blur/Fade Animation-এর সময়।
-                </small>
-
-            </div>
-
-            <div class="item">
-
-                <label>
-                    স্পষ্ট অবস্থায় থাকার সময় (সেকেন্ড)
-                </label>
-
-                <input id="clearTime"
-                    class="numberInput"
-                    type="number"
-                    min="0"
-                    max="600"
-                    step="0.1"
-                    value="4">
-
-                <small>
-                    প্রথম ছবি স্পষ্ট হওয়ার পর কতক্ষণ থাকবে।
-                </small>
-
-            </div>
-
-            <div class="item">
-
-                <label>
-                    Progress Bar 0% থেকে 100% হওয়ার সময় (সেকেন্ড)
-                </label>
-
-                <input id="progressTime"
-                    class="numberInput"
-                    type="number"
-                    min="1"
-                    max="600"
-                    step="0.1"
-                    value="30">
-
-                <small>
-                    Progress Bar সম্পূর্ণ হওয়ার সময়।
-                </small>
-
-            </div>
-
-            <div class="item">
-
-                <label>
-                    100% হওয়ার পর অপেক্ষার সময় (সেকেন্ড)
-                </label>
-
-                <input id="finishTime"
-                    class="numberInput"
-                    type="number"
-                    min="0"
-                    max="600"
-                    step="0.1"
-                    value="2">
-
-                <small>
-                    100% হওয়ার পর AppShell চালু হওয়ার আগে অপেক্ষা।
-                </small>
-
-            </div>
-
-            <button id="saveTiming">
-                Timing Settings সংরক্ষণ করুন
-            </button>
-
-            <p id="timingStatus" class="status"></p>
-
-        </div>
-
-    </div>
-
-</main>
+</div>
+</div>
 
 <script>
-"use strict";
+const SUPABASE_URL = "https://cuvfoltgtopchiugrbuf.supabase.co";
+const KEY = "sb_publishable_9Ap4_wNTgEujxZy8wq4sKg_x1IsQd8D";
 
-// ==========================================
-// SUPABASE CONFIGURATION
-// ==========================================
-
-const SUPABASE_URL =
-    "https://cuvfoltgtopchiugrbuf.supabase.co";
-
-const KEY =
-    "sb_publishable_9Ap4_wNTgEujxZy8wq4sKg_x1IsQd8D";
-
-const db = window.supabase.createClient(
-    SUPABASE_URL,
-    KEY,
-    {
-        auth: {
-            persistSession: true,
-            autoRefreshToken: true
-        }
-    }
-);
-
-const $ = id => document.getElementById(id);
+const db = window.supabase.createClient(SUPABASE_URL, KEY, {
+ auth:{
+  persistSession:true,
+  autoRefreshToken:true,
+  detectSessionInUrl:true
+ }
+});
 
 let adminVerified = false;
 
-let urls = {
-    loading_image_1_url: "",
-    loading_image_2_url: ""
-};
-
-const DEFAULT_TIMINGS = {
-    loading_blur_seconds: 2,
-    loading_clear_seconds: 4,
-    loading_progress_seconds: 30,
-    loading_finish_seconds: 2
-};
-
-// ==========================================
-// TIMEOUT
-// ==========================================
-
-function withTimeout(promise, milliseconds, message) {
-    return Promise.race([
-        promise,
-        new Promise((_, reject) => {
-            setTimeout(() => {
-                reject(new Error(message));
-            }, milliseconds);
-        })
-    ]);
+function showStatus(id,message,type){
+ const el=document.getElementById(id);
+ el.className="status "+type;
+ el.textContent=message;
 }
 
-// ==========================================
-// ERROR DETAILS
-// ==========================================
-
-function errorDetails(error) {
-
-    if (!error) {
-        return "Unknown error";
-    }
-
-    let parts = [];
-
-    if (error.message) {
-        parts.push("Message: " + error.message);
-    }
-
-    if (error.details) {
-        parts.push("Details: " + error.details);
-    }
-
-    if (error.hint) {
-        parts.push("Hint: " + error.hint);
-    }
-
-    if (error.code) {
-        parts.push("Code: " + error.code);
-    }
-
-    if (error.statusCode) {
-        parts.push("Status: " + error.statusCode);
-    }
-
-    if (error.status) {
-        parts.push("HTTP Status: " + error.status);
-    }
-
-    if (parts.length === 0) {
-        parts.push(String(error));
-    }
-
-    return parts.join("\n");
+function goDashboard(){
+ window.location.href="index.html";
 }
 
-// ==========================================
-// ADMIN AUTHENTICATION
-// ==========================================
+async function checkAdmin(){
+ try{
+  const {data,error}=await db.auth.getSession();
 
-async function guard() {
+  if(error) throw error;
 
-    const status = $("authStatus");
+  const session=data.session;
 
-    status.textContent =
-        "Admin Session যাচাই হচ্ছে...";
+  if(!session){
+   showStatus("authStatus","Admin Login প্রয়োজন।","error");
+   return;
+  }
 
-    try {
+  const {data:admin,error:adminError}=await db
+   .from("admin_users")
+   .select("user_id")
+   .eq("user_id",session.user.id)
+   .maybeSingle();
 
-        const { data, error } = await withTimeout(
-            db.auth.getSession(),
-            12000,
-            "Session যাচাই Timeout হয়েছে। Dashboard থেকে আবার Login করুন।"
-        );
+  if(adminError) throw adminError;
 
-        if (error) {
-            throw error;
-        }
+  if(!admin){
+   showStatus("authStatus","আপনার Admin Access নেই।","error");
+   return;
+  }
 
-        const session = data.session;
+  adminVerified=true;
 
-        if (!session) {
-            throw new Error(
-                "Login Session পাওয়া যায়নি। Admin Dashboard-এ Login করে আবার প্রবেশ করুন।"
-            );
-        }
+  showStatus("authStatus","Admin Verification সফল হয়েছে।","success");
 
-        const { data: admin, error: adminError } =
-            await withTimeout(
-                db.from("admin_users")
-                    .select("user_id")
-                    .eq("user_id", session.user.id)
-                    .maybeSingle(),
-                12000,
-                "Admin অনুমতি যাচাই Timeout হয়েছে।"
-            );
+  document.getElementById("work").style.display="block";
 
-        if (adminError) {
-            throw adminError;
-        }
+  await init();
 
-        if (!admin) {
-            throw new Error(
-                "এই Account-এর Admin অনুমতি নেই।"
-            );
-        }
-
-        adminVerified = true;
-
-        status.textContent =
-            "✅ Admin Verified";
-
-        $("work").classList.remove("hidden");
-
-        await init();
-
-    } catch (error) {
-
-        adminVerified = false;
-
-        status.textContent =
-            "❌ " + errorDetails(error);
-
-    }
+ }catch(e){
+  showStatus("authStatus","Admin যাচাই ব্যর্থ: "+e.message,"error");
+ }
 }
 
-// ==========================================
-// APP SETTINGS SAVE
-// ==========================================
+async function init(){
+ try{
+  const keys=[
+   "loading_image_1_url",
+   "loading_image_2_url",
+   "loading_blur_seconds",
+   "loading_clear_seconds",
+   "loading_progress_seconds",
+   "loading_finish_seconds"
+  ];
 
-async function saveSetting(key, value) {
+  const {data,error}=await db
+   .from("app_settings")
+   .select("key,value")
+   .in("key",keys);
 
-    const { error } = await withTimeout(
-        db.from("app_settings").upsert(
-            {
-                key: key,
-                value: String(value),
-                updated_at: new Date().toISOString()
-            },
-            {
-                onConflict: "key"
-            }
-        ),
-        15000,
-        "app_settings-এ সংরক্ষণ Timeout হয়েছে।"
-    );
+  if(error) throw error;
 
-    if (error) {
-        throw error;
-    }
+  const settings={};
+
+  (data||[]).forEach(row=>{
+   settings[row.key]=row.value;
+  });
+
+  if(settings.loading_image_1_url){
+   document.getElementById("preview1").src=
+    settings.loading_image_1_url;
+   document.getElementById("preview1").style.display="block";
+  }
+
+  if(settings.loading_image_2_url){
+   document.getElementById("preview2").src=
+    settings.loading_image_2_url;
+   document.getElementById("preview2").style.display="block";
+  }
+
+  document.getElementById("blurTime").value=
+   settings.loading_blur_seconds ?? 3;
+
+  document.getElementById("clearTime").value=
+   settings.loading_clear_seconds ?? 3;
+
+  document.getElementById("progressTime").value=
+   settings.loading_progress_seconds ?? 10;
+
+  document.getElementById("finishTime").value=
+   settings.loading_finish_seconds ?? 2;
+
+ }catch(e){
+  showStatus("timingStatus","Settings Load Error: "+e.message,"error");
+ }
 }
 
-// ==========================================
-// FILE VALIDATION
-// ==========================================
+document.getElementById("file1").addEventListener("change",function(){
+ previewFile(this,"preview1");
+});
 
-function validFile(file) {
+document.getElementById("file2").addEventListener("change",function(){
+ previewFile(this,"preview2");
+});
 
-    if (!file) {
-        return "ছবি নির্বাচন করুন।";
-    }
+function previewFile(input,previewId){
+ const file=input.files[0];
+ const preview=document.getElementById(previewId);
 
-    if (!file.type.startsWith("image/")) {
-        return "শুধু Image File নির্বাচন করুন।";
-    }
+ if(!file){
+  preview.style.display="none";
+  return;
+ }
 
-    if (file.size > 50 * 1024 * 1024) {
-        return "ছবির সাইজ ৫০ MB-এর বেশি হতে পারবে না।";
-    }
+ if(!file.type.startsWith("image/")){
+  showStatus("imageStatus","শুধু Image File নির্বাচন করুন।","error");
+  input.value="";
+  preview.style.display="none";
+  return;
+ }
 
-    return "";
+ if(file.size>50*1024*1024){
+  showStatus("imageStatus","ছবির সাইজ ৫০ MB-এর বেশি হতে পারবে না।","error");
+  input.value="";
+  preview.style.display="none";
+  return;
+ }
+
+ preview.src=URL.createObjectURL(file);
+ preview.style.display="block";
 }
 
-// ==========================================
-// PREVIEW
-// ==========================================
+async function saveSetting(key,value){
+ const {error}=await db
+  .from("app_settings")
+  .upsert({
+   key:key,
+   value:String(value),
+   updated_at:new Date().toISOString()
+  },{onConflict:"key"});
 
-function showPreview(id, url) {
-
-    const image = $(id);
-
-    if (url) {
-
-        image.src = url;
-
-        image.classList.remove("hidden");
-
-    } else {
-
-        image.removeAttribute("src");
-
-        image.classList.add("hidden");
-
-    }
+ if(error) throw error;
 }
 
-// ==========================================
-// LOAD SETTINGS
-// ==========================================
+/* DIRECT XHR STORAGE UPLOAD */
 
-async function init() {
+function xhrUpload(file,path,token){
 
-    $("imageStatus").textContent =
-        "ছবির Settings লোড হচ্ছে...";
+ return new Promise((resolve,reject)=>{
 
-    $("timingStatus").textContent =
-        "Timing Settings লোড হচ্ছে...";
+  const xhr=new XMLHttpRequest();
 
-    try {
+  const encodedPath=path
+   .split("/")
+   .map(part=>encodeURIComponent(part))
+   .join("/");
 
-        const keys = [
-            "loading_image_1_url",
-            "loading_image_2_url",
-            "loading_blur_seconds",
-            "loading_clear_seconds",
-            "loading_progress_seconds",
-            "loading_finish_seconds"
-        ];
+  const url=
+   SUPABASE_URL+
+   "/storage/v1/object/app-assets/"+
+   encodedPath;
 
-        const { data, error } = await withTimeout(
-            db.from("app_settings")
-                .select("key,value")
-                .in("key", keys),
-            15000,
-            "Settings লোড Timeout হয়েছে।"
-        );
+  xhr.open("POST",url,true);
 
-        if (error) {
-            throw error;
-        }
+  xhr.setRequestHeader("apikey",KEY);
+  xhr.setRequestHeader("Authorization","Bearer "+token);
+  xhr.setRequestHeader("x-upsert","false");
+  xhr.setRequestHeader("Content-Type",file.type);
 
-        const settings = {};
+  xhr.timeout=60000;
 
-        (data || []).forEach(item => {
-            settings[item.key] = item.value;
-        });
+  xhr.onload=function(){
 
-        urls.loading_image_1_url =
-            settings.loading_image_1_url || "";
+   if(xhr.status>=200 && xhr.status<300){
 
-        urls.loading_image_2_url =
-            settings.loading_image_2_url || "";
+    resolve(xhr.responseText);
 
-        showPreview(
-            "preview1",
-            urls.loading_image_1_url
-        );
+   }else{
 
-        showPreview(
-            "preview2",
-            urls.loading_image_2_url
-        );
+    reject(new Error(
+     "HTTP Status: "+xhr.status+
+     "\nServer Response: "+xhr.responseText
+    ));
 
-        $("blurTime").value =
-            settings.loading_blur_seconds ??
-            DEFAULT_TIMINGS.loading_blur_seconds;
+   }
+  };
 
-        $("clearTime").value =
-            settings.loading_clear_seconds ??
-            DEFAULT_TIMINGS.loading_clear_seconds;
+  xhr.onerror=function(){
 
-        $("progressTime").value =
-            settings.loading_progress_seconds ??
-            DEFAULT_TIMINGS.loading_progress_seconds;
+   reject(new Error(
+    "Network Error: Storage Request ব্যর্থ হয়েছে। "+
+    "Network, Browser অথবা CORS সমস্যা হতে পারে।"
+   ));
 
-        $("finishTime").value =
-            settings.loading_finish_seconds ??
-            DEFAULT_TIMINGS.loading_finish_seconds;
+  };
 
-        $("imageStatus").textContent =
-            "ছবির Settings লোড হয়েছে।";
+  xhr.ontimeout=function(){
 
-        $("timingStatus").textContent =
-            "Timing Settings লোড হয়েছে।";
+   reject(new Error(
+    "Upload Timeout: ৬০ সেকেন্ডের মধ্যে Upload শেষ হয়নি।"
+   ));
 
-    } catch (error) {
+  };
 
-        $("imageStatus").textContent =
-            "ছবি লোড Error:\n" + errorDetails(error);
+  xhr.onabort=function(){
 
-        $("timingStatus").textContent =
-            "Timing লোড Error:\n" + errorDetails(error);
+   reject(new Error("Upload Cancelled"));
 
-    }
+  };
 
-    // ======================================
-    // PREVIEW EVENTS
-    // ======================================
+  xhr.send(file);
 
-    ["file1", "file2"].forEach((id, index) => {
+ });
+}
 
-        $(id).addEventListener("change", () => {
+/* SAVE IMAGES */
 
-            const file = $(id).files[0];
+async function saveImages(){
 
-            if (!file) {
+ if(!adminVerified){
+  showStatus("imageStatus","Admin Verification হয়নি।","error");
+  return;
+ }
 
-                showPreview(
-                    "preview" + (index + 1),
-                    urls[
-                        "loading_image_" +
-                        (index + 1) +
-                        "_url"
-                    ]
-                );
+ const f1=document.getElementById("file1").files[0];
+ const f2=document.getElementById("file2").files[0];
 
-                return;
-            }
+ if(!f1 && !f2){
+  showStatus("imageStatus","আগে ছবি নির্বাচন করুন।","error");
+  return;
+ }
 
-            const validation = validFile(file);
+ const btn=document.getElementById("saveImagesBtn");
 
-            if (validation) {
+ btn.disabled=true;
+ btn.textContent="Upload চলছে...";
 
-                alert(validation);
+ showStatus("imageStatus","Upload শুরু হয়েছে...","info");
 
-                $(id).value = "";
+ try{
 
-                showPreview(
-                    "preview" + (index + 1),
-                    urls[
-                        "loading_image_" +
-                        (index + 1) +
-                        "_url"
-                    ]
-                );
+  const {data,error}=await db.auth.getSession();
 
-                return;
-            }
+  if(error) throw error;
 
-            showPreview(
-                "preview" + (index + 1),
-                URL.createObjectURL(file)
-            );
+  const session=data.session;
 
-        });
+  if(!session){
+   throw new Error("Admin Session পাওয়া যায়নি।");
+  }
 
-    });
+  if(f1){
+
+   const ext=f1.name.split(".").pop()||"jpg";
+
+   const path="loading-screen-1-"+Date.now()+"."+ext;
+
+   showStatus("imageStatus","Image 1 Upload হচ্ছে...","info");
+
+   await xhrUpload(f1,path,session.access_token);
+
+   const {data:publicData}=db.storage
+    .from("app-assets")
+    .getPublicUrl(path);
+
+   const publicUrl=publicData.publicUrl;
+
+   await saveSetting("loading_image_1_url",publicUrl);
+
+   document.getElementById("preview1").src=publicUrl;
+
+  }
+
+  if(f2){
+
+   const ext=f2.name.split(".").pop()||"jpg";
+
+   const path="loading-screen-2-"+Date.now()+"."+ext;
+
+   showStatus("imageStatus","Image 2 Upload হচ্ছে...","info");
+
+   await xhrUpload(f2,path,session.access_token);
+
+   const {data:publicData}=db.storage
+    .from("app-assets")
+    .getPublicUrl(path);
+
+   const publicUrl=publicData.publicUrl;
+
+   await saveSetting("loading_image_2_url",publicUrl);
+
+   document.getElementById("preview2").src=publicUrl;
+
+  }
+
+  showStatus(
+   "imageStatus",
+   "✅ ছবিগুলো সফলভাবে Upload ও সংরক্ষণ হয়েছে।",
+   "success"
+  );
+
+  document.getElementById("file1").value="";
+  document.getElementById("file2").value="";
+
+ }catch(e){
+
+  showStatus(
+   "imageStatus",
+   "❌ সংরক্ষণ ব্যর্থ:\n\n"+e.message,
+   "error"
+  );
+
+ }finally{
+
+  btn.disabled=false;
+  btn.textContent="ছবি আপলোড ও সংরক্ষণ করুন";
+
+ }
 
 }
 
-// ==========================================
-// SAVE IMAGES
-// ==========================================
+/* VALIDATE TIMINGS */
 
-$("saveImages").addEventListener(
-    "click",
-    async () => {
+function validateTimings(){
 
-        if (!adminVerified) {
-            $("imageStatus").textContent =
-                "Admin অনুমতি যাচাই করা হয়নি।";
-            return;
-        }
+ const blur=Number(document.getElementById("blurTime").value);
+ const clear=Number(document.getElementById("clearTime").value);
+ const progress=Number(document.getElementById("progressTime").value);
+ const finish=Number(document.getElementById("finishTime").value);
 
-        const button = $("saveImages");
+ if(!Number.isFinite(blur)||blur<0||blur>120)
+  throw new Error("Blur Duration ০ থেকে ১২০ এর মধ্যে দিন।");
 
-        button.disabled = true;
+ if(!Number.isFinite(clear)||clear<0||clear>600)
+  throw new Error("Clear Duration ০ থেকে ৬০০ এর মধ্যে দিন।");
 
-        $("imageStatus").textContent =
-            "ছবি সংরক্ষণ শুরু হচ্ছে...";
+ if(!Number.isFinite(progress)||progress<1||progress>600)
+  throw new Error("Progress Duration ১ থেকে ৬০০ এর মধ্যে দিন।");
 
-        try {
+ if(!Number.isFinite(finish)||finish<0||finish>600)
+  throw new Error("Finish Duration ০ থেকে ৬০০ এর মধ্যে দিন।");
 
-            let savedCount = 0;
-
-            for (let i = 1; i <= 2; i++) {
-
-                const file =
-                    $("file" + i).files[0];
-
-                if (!file) {
-                    continue;
-                }
-
-                const validation = validFile(file);
-
-                if (validation) {
-                    throw new Error(validation);
-                }
-
-                $("imageStatus").textContent =
-                    "Image " + i +
-                    ": Storage Upload হচ্ছে...";
-
-                const extension =
-                    (file.name.split(".").pop() || "png")
-                    .replace(/[^a-z0-9]/gi, "");
-
-                const path =
-                    "loading-screen-" +
-                    i +
-                    "-" +
-                    Date.now() +
-                    "." +
-                    extension;
-
-                // STEP 1: STORAGE UPLOAD
-
-                let uploadResult;
-
-                try {
-
-                    uploadResult = await withTimeout(
-                        db.storage
-                            .from("app-assets")
-                            .upload(
-                                path,
-                                file,
-                                {
-                                    upsert: false,
-                                    contentType: file.type
-                                }
-                            ),
-                        60000,
-                        "Storage Upload Timeout: ৬০ সেকেন্ডের মধ্যে উত্তর পাওয়া যায়নি।"
-                    );
-
-                } catch (uploadException) {
-
-                    throw new Error(
-                        "STEP 1 FAILED: Storage Upload\n\n" +
-                        errorDetails(uploadException)
-                    );
-
-                }
-
-                if (uploadResult.error) {
-
-                    throw new Error(
-                        "STEP 1 FAILED: Storage Upload\n\n" +
-                        errorDetails(uploadResult.error)
-                    );
-
-                }
-
-                // STEP 2: GET PUBLIC URL
-
-                let publicUrl;
-
-                try {
-
-                    const { data } =
-                        db.storage
-                            .from("app-assets")
-                            .getPublicUrl(path);
-
-                    publicUrl = data?.publicUrl;
-
-                    if (!publicUrl) {
-                        throw new Error(
-                            "Public URL পাওয়া যায়নি।"
-                        );
-                    }
-
-                } catch (urlError) {
-
-                    throw new Error(
-                        "STEP 2 FAILED: Public URL\n\n" +
-                        errorDetails(urlError)
-                    );
-
-                }
-
-                // STEP 3: SAVE URL TO APP_SETTINGS
-
-                $("imageStatus").textContent =
-                    "Image " + i +
-                    ": app_settings-এ URL সংরক্ষণ হচ্ছে...";
-
-                try {
-
-                    await saveSetting(
-                        "loading_image_" +
-                        i +
-                        "_url",
-                        publicUrl
-                    );
-
-                } catch (settingError) {
-
-                    throw new Error(
-                        "STEP 3 FAILED: app_settings-এ URL সংরক্ষণ\n\n" +
-                        errorDetails(settingError) +
-                        "\n\nছবি Storage-এ Upload হতে পারে, কিন্তু URL সংরক্ষণ হয়নি।"
-                    );
-
-                }
-
-                // STEP 4: UPDATE PREVIEW
-
-                urls[
-                    "loading_image_" +
-                    i +
-                    "_url"
-                ] = publicUrl;
-
-                showPreview(
-                    "preview" + i,
-                    publicUrl
-                );
-
-                $("file" + i).value = "";
-
-                savedCount++;
-
-            }
-
-            if (savedCount === 0) {
-
-                $("imageStatus").textContent =
-                    "কোনো নতুন ছবি নির্বাচন করা হয়নি।";
-
-            } else {
-
-                $("imageStatus").textContent =
-                    "✅ " +
-                    savedCount +
-                    "টি ছবি সফলভাবে Upload ও Settings-এ সংরক্ষণ হয়েছে।";
-
-            }
-
-        } catch (error) {
-
-            $("imageStatus").textContent =
-                "❌ সংরক্ষণ ব্যর্থ:\n\n" +
-                errorDetails(error);
-
-        } finally {
-
-            button.disabled = false;
-
-        }
-
-    }
-);
-
-// ==========================================
-// VALIDATE TIMINGS
-// ==========================================
-
-function validateTiming(id, min, max) {
-
-    const value = Number($(id).value);
-
-    if (!Number.isFinite(value)) {
-        throw new Error("সঠিক সময় লিখুন।");
-    }
-
-    if (value < min || value > max) {
-        throw new Error(
-            min +
-            " থেকে " +
-            max +
-            " সেকেন্ডের মধ্যে লিখুন।"
-        );
-    }
-
-    return value;
+ return {blur,clear,progress,finish};
 }
 
-// ==========================================
-// SAVE TIMING SETTINGS
-// ==========================================
+async function saveTimings(){
 
-$("saveTiming").addEventListener(
-    "click",
-    async () => {
+ if(!adminVerified){
+  showStatus("timingStatus","Admin Verification হয়নি।","error");
+  return;
+ }
 
-        if (!adminVerified) {
-            $("timingStatus").textContent =
-                "Admin অনুমতি যাচাই করা হয়নি।";
-            return;
-        }
+ try{
 
-        const button = $("saveTiming");
+  const t=validateTimings();
 
-        button.disabled = true;
+  await saveSetting("loading_blur_seconds",t.blur);
+  await saveSetting("loading_clear_seconds",t.clear);
+  await saveSetting("loading_progress_seconds",t.progress);
+  await saveSetting("loading_finish_seconds",t.finish);
 
-        $("timingStatus").textContent =
-            "Timing Settings সংরক্ষণ হচ্ছে...";
+  showStatus(
+   "timingStatus",
+   "✅ Timing Settings সফলভাবে সংরক্ষণ হয়েছে।",
+   "success"
+  );
 
-        try {
+ }catch(e){
 
-            const blurTime =
-                validateTiming("blurTime", 0, 120);
+  showStatus(
+   "timingStatus",
+   "❌ সংরক্ষণ ব্যর্থ:\n"+e.message,
+   "error"
+  );
 
-            const clearTime =
-                validateTiming("clearTime", 0, 600);
+ }
 
-            const progressTime =
-                validateTiming("progressTime", 1, 600);
+}
 
-            const finishTime =
-                validateTiming("finishTime", 0, 600);
-
-            await saveSetting(
-                "loading_blur_seconds",
-                blurTime
-            );
-
-            await saveSetting(
-                "loading_clear_seconds",
-                clearTime
-            );
-
-            await saveSetting(
-                "loading_progress_seconds",
-                progressTime
-            );
-
-            await saveSetting(
-                "loading_finish_seconds",
-                finishTime
-            );
-
-            $("timingStatus").textContent =
-                "✅ Timing Settings সফলভাবে সংরক্ষণ হয়েছে।";
-
-        } catch (error) {
-
-            $("timingStatus").textContent =
-                "❌ Timing Error:\n" +
-                errorDetails(error);
-
-        } finally {
-
-            button.disabled = false;
-
-        }
-
-    }
-);
-
-// ==========================================
-// START
-// ==========================================
-
-guard();
-
+checkAdmin();
 </script>
-
 </body>
 </html>
