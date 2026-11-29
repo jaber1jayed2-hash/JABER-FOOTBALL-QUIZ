@@ -76,6 +76,12 @@ class _StartupScreenState extends State<StartupScreen>
   int _progressSeconds = 30;
   int _finishSeconds = 2;
 
+  static const String _image1Fallback =
+      'assets/splash/file_00000000c4b4821187bb08373b0fdbb8.png';
+
+  static const String _image2Fallback =
+      'assets/splash/1795784598864.jpg';
+
   @override
   void initState() {
     super.initState();
@@ -113,13 +119,17 @@ class _StartupScreenState extends State<StartupScreen>
       ]);
 
       for (final row in response) {
-        final key = row['key'];
-        final value = row['value'];
+        final key = row['key']?.toString();
+        final value = row['value']?.toString().trim();
 
         if (key == 'loading_image_1_url') {
-          _image1Url = value?.toString();
+          _image1Url = (value != null && value.isNotEmpty)
+              ? value
+              : null;
         } else if (key == 'loading_image_2_url') {
-          _image2Url = value?.toString();
+          _image2Url = (value != null && value.isNotEmpty)
+              ? value
+              : null;
         } else if (key == 'loading_blur_seconds') {
           _blurSeconds = _parseSeconds(value, 2);
         } else if (key == 'loading_clear_seconds') {
@@ -130,9 +140,12 @@ class _StartupScreenState extends State<StartupScreen>
           _finishSeconds = _parseSeconds(value, 2);
         }
       }
-    } catch (_) {
-      // Settings না পাওয়া গেলে পুরোনো ডিজাইন ও সময় ব্যবহার হবে।
+    } catch (e) {
+      debugPrint('Loading screen settings error: $e');
     }
+
+    debugPrint('Image 1 URL: $_image1Url');
+    debugPrint('Image 2 URL: $_image2Url');
   }
 
   int _parseSeconds(dynamic value, int fallback) {
@@ -203,6 +216,76 @@ class _StartupScreenState extends State<StartupScreen>
     });
   }
 
+  Widget _buildImage1() {
+    final url = _image1Url;
+
+    if (url == null || url.isEmpty) {
+      return Image.asset(
+        _image1Fallback,
+        key: const ValueKey('image1_fallback'),
+        fit: BoxFit.contain,
+        width: double.infinity,
+        height: double.infinity,
+      );
+    }
+
+    return Image.network(
+      url,
+      key: ValueKey('admin_image1_$url'),
+      fit: BoxFit.contain,
+      width: double.infinity,
+      height: double.infinity,
+      gaplessPlayback: false,
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) {
+          return child;
+        }
+
+        return const Center(
+          child: CircularProgressIndicator(
+            color: Color(0xFF27D66B),
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) {
+        debugPrint('Image 1 loading error: $error');
+
+        return Image.asset(
+          _image1Fallback,
+          fit: BoxFit.contain,
+          width: double.infinity,
+          height: double.infinity,
+        );
+      },
+    );
+  }
+
+  Widget _buildImage2() {
+    final url = _image2Url;
+
+    if (url == null || url.isEmpty) {
+      return Image.asset(
+        _image2Fallback,
+        fit: BoxFit.cover,
+      );
+    }
+
+    return Image.network(
+      url,
+      key: ValueKey('admin_image2_$url'),
+      fit: BoxFit.cover,
+      gaplessPlayback: false,
+      errorBuilder: (context, error, stackTrace) {
+        debugPrint('Image 2 loading error: $error');
+
+        return Image.asset(
+          _image2Fallback,
+          fit: BoxFit.cover,
+        );
+      },
+    );
+  }
+
   @override
   void dispose() {
     _blurController.dispose();
@@ -242,27 +325,7 @@ class _StartupScreenState extends State<StartupScreen>
               ),
             );
           },
-          child: _image1Url != null && _image1Url!.isNotEmpty
-              ? Image.network(
-                  _image1Url!,
-                  fit: BoxFit.contain,
-                  width: double.infinity,
-                  height: double.infinity,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Image.asset(
-                      'assets/splash/file_00000000c4b4821187bb08373b0fdbb8.png',
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                      height: double.infinity,
-                    );
-                  },
-                )
-              : Image.asset(
-                  'assets/splash/file_00000000c4b4821187bb08373b0fdbb8.png',
-                  fit: BoxFit.contain,
-                  width: double.infinity,
-                  height: double.infinity,
-                ),
+          child: _buildImage1(),
         ),
       ),
     );
@@ -274,21 +337,7 @@ class _StartupScreenState extends State<StartupScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          _image2Url != null && _image2Url!.isNotEmpty
-              ? Image.network(
-                  _image2Url!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Image.asset(
-                      'assets/splash/1795784598864.jpg',
-                      fit: BoxFit.cover,
-                    );
-                  },
-                )
-              : Image.asset(
-                  'assets/splash/1795784598864.jpg',
-                  fit: BoxFit.cover,
-                ),
+          _buildImage2(),
 
           Align(
             alignment: Alignment.bottomCenter,
