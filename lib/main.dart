@@ -168,7 +168,7 @@ class _StartupScreenState extends State<StartupScreen>
   }
 
   Future<void> _startProgress() async {
-    if (_progressSeconds == 0) {
+    if (_progressSeconds <= 0) {
       if (!mounted) return;
 
       setState(() {
