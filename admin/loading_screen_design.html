@@ -25,7 +25,7 @@ button{
  padding:13px 16px;border-radius:10px;
  font-weight:bold;cursor:pointer;width:100%;margin-top:12px;
 }
-button:disabled{opacity:.5}
+button:disabled{opacity:.5;cursor:not-allowed}
 input{
  width:100%;padding:12px;margin:8px 0;
  background:#080d0b;color:white;border:1px solid #35463a;
@@ -50,6 +50,7 @@ label{display:block;margin-top:14px;color:#b9c9be}
 </head>
 
 <body>
+
 <div class="container">
 
 <div class="card">
@@ -67,6 +68,7 @@ Admin Session যাচাই হচ্ছে...
 
 <div class="card">
 <h2>Loading Screen Images</h2>
+
 <p class="small">
 প্রথম ও দ্বিতীয় Loading Screen-এর ছবি এখান থেকে আপলোড করুন।
 </p>
@@ -74,10 +76,12 @@ Admin Session যাচাই হচ্ছে...
 <label>Loading Screen Image 1</label>
 <input type="file" id="file1" accept="image/*">
 <img id="preview1" style="display:none">
+<div id="image1Status"></div>
 
 <label>Loading Screen Image 2</label>
 <input type="file" id="file2" accept="image/*">
 <img id="preview2" style="display:none">
+<div id="image2Status"></div>
 
 <button id="saveImagesBtn" onclick="saveImages()">
 ছবি আপলোড ও সংরক্ষণ করুন
@@ -101,7 +105,9 @@ Admin Session যাচাই হচ্ছে...
 <label>Finish Duration (Seconds)</label>
 <input type="number" id="finishTime" min="0" max="600">
 
-<button onclick="saveTimings()">Timing Settings সংরক্ষণ করুন</button>
+<button id="saveTimingBtn" onclick="saveTimings()">
+Timing Settings সংরক্ষণ করুন
+</button>
 
 <div id="timingStatus"></div>
 </div>
@@ -133,8 +139,12 @@ function goDashboard(){
  window.location.href="index.html";
 }
 
+/* ADMIN VERIFY */
+
 async function checkAdmin(){
+
  try{
+
   const {data,error}=await db.auth.getSession();
 
   if(error) throw error;
@@ -161,19 +171,33 @@ async function checkAdmin(){
 
   adminVerified=true;
 
-  showStatus("authStatus","Admin Verification সফল হয়েছে।","success");
+  showStatus(
+   "authStatus",
+   "Admin Verification সফল হয়েছে।",
+   "success"
+  );
 
   document.getElementById("work").style.display="block";
 
   await init();
 
  }catch(e){
-  showStatus("authStatus","Admin যাচাই ব্যর্থ: "+e.message,"error");
+
+  showStatus(
+   "authStatus",
+   "Admin যাচাই ব্যর্থ: "+e.message,
+   "error"
+  );
+
  }
 }
 
+/* LOAD SETTINGS */
+
 async function init(){
+
  try{
+
   const keys=[
    "loading_image_1_url",
    "loading_image_2_url",
@@ -197,43 +221,58 @@ async function init(){
   });
 
   if(settings.loading_image_1_url){
+
    document.getElementById("preview1").src=
     settings.loading_image_1_url;
+
    document.getElementById("preview1").style.display="block";
+
   }
 
   if(settings.loading_image_2_url){
+
    document.getElementById("preview2").src=
     settings.loading_image_2_url;
+
    document.getElementById("preview2").style.display="block";
+
   }
 
   document.getElementById("blurTime").value=
-   settings.loading_blur_seconds ?? 3;
+   settings.loading_blur_seconds ?? 2;
 
   document.getElementById("clearTime").value=
-   settings.loading_clear_seconds ?? 3;
+   settings.loading_clear_seconds ?? 4;
 
   document.getElementById("progressTime").value=
-   settings.loading_progress_seconds ?? 10;
+   settings.loading_progress_seconds ?? 30;
 
   document.getElementById("finishTime").value=
    settings.loading_finish_seconds ?? 2;
 
  }catch(e){
-  showStatus("timingStatus","Settings Load Error: "+e.message,"error");
+
+  showStatus(
+   "timingStatus",
+   "Settings Load Error: "+e.message,
+   "error"
+  );
+
  }
 }
 
+/* IMAGE PREVIEW */
+
 document.getElementById("file1").addEventListener("change",function(){
- previewFile(this,"preview1");
+ previewFile(this,"preview1","image1Status");
 });
 
 document.getElementById("file2").addEventListener("change",function(){
- previewFile(this,"preview2");
+ previewFile(this,"preview2","image2Status");
 });
 
-function previewFile(input,previewId){
+function previewFile(input,previewId,statusId){
+
  const file=input.files[0];
  const preview=document.getElementById(previewId);
 
@@ -243,24 +282,39 @@ function previewFile(input,previewId){
  }
 
  if(!file.type.startsWith("image/")){
-  showStatus("imageStatus","শুধু Image File নির্বাচন করুন।","error");
+
+  showStatus(statusId,"শুধু Image File নির্বাচন করুন।","error");
+
   input.value="";
   preview.style.display="none";
   return;
+
  }
 
  if(file.size>50*1024*1024){
-  showStatus("imageStatus","ছবির সাইজ ৫০ MB-এর বেশি হতে পারবে না।","error");
+
+  showStatus(
+   statusId,
+   "ছবির সাইজ ৫০ MB-এর বেশি হতে পারবে না।",
+   "error"
+  );
+
   input.value="";
   preview.style.display="none";
   return;
+
  }
 
  preview.src=URL.createObjectURL(file);
  preview.style.display="block";
+
+ showStatus(statusId,"নতুন ছবির Preview প্রস্তুত।","info");
 }
 
+/* SAVE SETTINGS WITH VERIFICATION */
+
 async function saveSetting(key,value){
+
  const {error}=await db
   .from("app_settings")
   .upsert({
@@ -270,6 +324,40 @@ async function saveSetting(key,value){
   },{onConflict:"key"});
 
  if(error) throw error;
+}
+
+/* READ BACK AND VERIFY */
+
+async function verifySetting(key,expectedValue){
+
+ const {data,error}=await db
+  .from("app_settings")
+  .select("key,value")
+  .eq("key",key)
+  .maybeSingle();
+
+ if(error) throw error;
+
+ if(!data){
+
+  throw new Error(
+   key+" সেটিংস সংরক্ষণের পর পাওয়া যায়নি।"
+  );
+
+ }
+
+ const savedValue=String(data.value ?? "");
+ const expected=String(expectedValue);
+
+ if(savedValue!==expected){
+
+  throw new Error(
+   key+" সংরক্ষণ যাচাই ব্যর্থ।"
+  );
+
+ }
+
+ return savedValue;
 }
 
 /* DIRECT XHR STORAGE UPLOAD */
@@ -313,13 +401,13 @@ function xhrUpload(file,path,token){
     ));
 
    }
+
   };
 
   xhr.onerror=function(){
 
    reject(new Error(
-    "Network Error: Storage Request ব্যর্থ হয়েছে। "+
-    "Network, Browser অথবা CORS সমস্যা হতে পারে।"
+    "Network Error: Storage Request ব্যর্থ হয়েছে।"
    ));
 
   };
@@ -343,21 +431,93 @@ function xhrUpload(file,path,token){
  });
 }
 
+/* UPLOAD AND VERIFY IMAGE */
+
+async function uploadAndSaveImage(file,imageNumber,token){
+
+ const statusId="image"+imageNumber+"Status";
+ const previewId="preview"+imageNumber;
+ const settingKey="loading_image_"+imageNumber+"_url";
+
+ showStatus(
+  statusId,
+  "Image "+imageNumber+" Upload হচ্ছে...",
+  "info"
+ );
+
+ const ext=file.name.split(".").pop()||"jpg";
+
+ const path=
+  "loading-screen-"+imageNumber+"-"+Date.now()+"."+ext;
+
+ await xhrUpload(file,path,token);
+
+ const {data:publicData}=db.storage
+  .from("app-assets")
+  .getPublicUrl(path);
+
+ const publicUrl=publicData.publicUrl;
+
+ showStatus(
+  statusId,
+  "Image "+imageNumber+" Storage Upload হয়েছে। Settings সংরক্ষণ হচ্ছে...",
+  "info"
+ );
+
+ await saveSetting(settingKey,publicUrl);
+
+ showStatus(
+  statusId,
+  "Settings সংরক্ষণ যাচাই হচ্ছে...",
+  "info"
+ );
+
+ const verifiedUrl=await verifySetting(
+  settingKey,
+  publicUrl
+ );
+
+ document.getElementById(previewId).src=verifiedUrl;
+ document.getElementById(previewId).style.display="block";
+
+ showStatus(
+  statusId,
+  "✅ Image "+imageNumber+" Upload, Save ও Verify সফল হয়েছে।",
+  "success"
+ );
+
+ return verifiedUrl;
+}
+
 /* SAVE IMAGES */
 
 async function saveImages(){
 
  if(!adminVerified){
-  showStatus("imageStatus","Admin Verification হয়নি।","error");
+
+  showStatus(
+   "imageStatus",
+   "Admin Verification হয়নি।",
+   "error"
+  );
+
   return;
+
  }
 
  const f1=document.getElementById("file1").files[0];
  const f2=document.getElementById("file2").files[0];
 
  if(!f1 && !f2){
-  showStatus("imageStatus","আগে ছবি নির্বাচন করুন।","error");
+
+  showStatus(
+   "imageStatus",
+   "আগে ছবি নির্বাচন করুন।",
+   "error"
+  );
+
   return;
+
  }
 
  const btn=document.getElementById("saveImagesBtn");
@@ -365,7 +525,11 @@ async function saveImages(){
  btn.disabled=true;
  btn.textContent="Upload চলছে...";
 
- showStatus("imageStatus","Upload শুরু হয়েছে...","info");
+ showStatus(
+  "imageStatus",
+  "Upload শুরু হয়েছে...",
+  "info"
+ );
 
  try{
 
@@ -376,61 +540,46 @@ async function saveImages(){
   const session=data.session;
 
   if(!session){
+
    throw new Error("Admin Session পাওয়া যায়নি।");
+
   }
+
+  let successCount=0;
 
   if(f1){
 
-   const ext=f1.name.split(".").pop()||"jpg";
+   await uploadAndSaveImage(
+    f1,
+    1,
+    session.access_token
+   );
 
-   const path="loading-screen-1-"+Date.now()+"."+ext;
+   successCount++;
 
-   showStatus("imageStatus","Image 1 Upload হচ্ছে...","info");
-
-   await xhrUpload(f1,path,session.access_token);
-
-   const {data:publicData}=db.storage
-    .from("app-assets")
-    .getPublicUrl(path);
-
-   const publicUrl=publicData.publicUrl;
-
-   await saveSetting("loading_image_1_url",publicUrl);
-
-   document.getElementById("preview1").src=publicUrl;
+   document.getElementById("file1").value="";
 
   }
 
   if(f2){
 
-   const ext=f2.name.split(".").pop()||"jpg";
+   await uploadAndSaveImage(
+    f2,
+    2,
+    session.access_token
+   );
 
-   const path="loading-screen-2-"+Date.now()+"."+ext;
+   successCount++;
 
-   showStatus("imageStatus","Image 2 Upload হচ্ছে...","info");
-
-   await xhrUpload(f2,path,session.access_token);
-
-   const {data:publicData}=db.storage
-    .from("app-assets")
-    .getPublicUrl(path);
-
-   const publicUrl=publicData.publicUrl;
-
-   await saveSetting("loading_image_2_url",publicUrl);
-
-   document.getElementById("preview2").src=publicUrl;
+   document.getElementById("file2").value="";
 
   }
 
   showStatus(
    "imageStatus",
-   "✅ ছবিগুলো সফলভাবে Upload ও সংরক্ষণ হয়েছে।",
+   "✅ "+successCount+"টি ছবি সফলভাবে Upload, Save ও Verify হয়েছে।",
    "success"
   );
-
-  document.getElementById("file1").value="";
-  document.getElementById("file2").value="";
 
  }catch(e){
 
@@ -473,25 +622,48 @@ function validateTimings(){
  return {blur,clear,progress,finish};
 }
 
+/* SAVE TIMINGS */
+
 async function saveTimings(){
 
  if(!adminVerified){
-  showStatus("timingStatus","Admin Verification হয়নি।","error");
+
+  showStatus(
+   "timingStatus",
+   "Admin Verification হয়নি।",
+   "error"
+  );
+
   return;
+
  }
+
+ const btn=document.getElementById("saveTimingBtn");
+
+ btn.disabled=true;
+ btn.textContent="সংরক্ষণ হচ্ছে...";
 
  try{
 
   const t=validateTimings();
 
-  await saveSetting("loading_blur_seconds",t.blur);
-  await saveSetting("loading_clear_seconds",t.clear);
-  await saveSetting("loading_progress_seconds",t.progress);
-  await saveSetting("loading_finish_seconds",t.finish);
+  const settings=[
+   ["loading_blur_seconds",t.blur],
+   ["loading_clear_seconds",t.clear],
+   ["loading_progress_seconds",t.progress],
+   ["loading_finish_seconds",t.finish]
+  ];
+
+  for(const [key,value] of settings){
+
+   await saveSetting(key,value);
+   await verifySetting(key,value);
+
+  }
 
   showStatus(
    "timingStatus",
-   "✅ Timing Settings সফলভাবে সংরক্ষণ হয়েছে।",
+   "✅ Timing Settings সংরক্ষণ ও যাচাই সফল হয়েছে।",
    "success"
   );
 
@@ -503,11 +675,17 @@ async function saveTimings(){
    "error"
   );
 
+ }finally{
+
+  btn.disabled=false;
+  btn.textContent="Timing Settings সংরক্ষণ করুন";
+
  }
 
 }
 
 checkAdmin();
 </script>
+
 </body>
 </html>
