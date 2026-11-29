@@ -68,6 +68,14 @@ class _StartupScreenState extends State<StartupScreen>
 
   late AnimationController _blurController;
 
+  String? _image1Url;
+  String? _image2Url;
+
+  int _blurSeconds = 2;
+  int _clearSeconds = 4;
+  int _progressSeconds = 30;
+  int _finishSeconds = 2;
+
   @override
   void initState() {
     super.initState();
@@ -77,15 +85,78 @@ class _StartupScreenState extends State<StartupScreen>
       duration: const Duration(seconds: 2),
     );
 
-    _startSequence();
+    _initializeStartup();
+  }
+
+  Future<void> _initializeStartup() async {
+    await _loadSettings();
+
+    if (!mounted) return;
+
+    _blurController.duration = Duration(seconds: _blurSeconds);
+
+    await _startSequence();
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      final response = await Supabase.instance.client
+          .from('app_settings')
+          .select('key,value')
+          .in('key', [
+        'loading_image_1_url',
+        'loading_image_2_url',
+        'loading_blur_seconds',
+        'loading_clear_seconds',
+        'loading_progress_seconds',
+        'loading_finish_seconds',
+      ]);
+
+      for (final row in response) {
+        final key = row['key'];
+        final value = row['value'];
+
+        if (key == 'loading_image_1_url') {
+          _image1Url = value?.toString();
+        } else if (key == 'loading_image_2_url') {
+          _image2Url = value?.toString();
+        } else if (key == 'loading_blur_seconds') {
+          _blurSeconds = _parseSeconds(value, 2);
+        } else if (key == 'loading_clear_seconds') {
+          _clearSeconds = _parseSeconds(value, 4);
+        } else if (key == 'loading_progress_seconds') {
+          _progressSeconds = _parseSeconds(value, 30);
+        } else if (key == 'loading_finish_seconds') {
+          _finishSeconds = _parseSeconds(value, 2);
+        }
+      }
+    } catch (_) {
+      // Settings না পাওয়া গেলে পুরোনো ডিজাইন ও সময় ব্যবহার হবে।
+    }
+  }
+
+  int _parseSeconds(dynamic value, int fallback) {
+    final parsed = int.tryParse(value.toString());
+
+    if (parsed == null || parsed < 0) {
+      return fallback;
+    }
+
+    return parsed;
   }
 
   Future<void> _startSequence() async {
-    // প্রথম ২ সেকেন্ড Blur থেকে স্পষ্ট হবে
-    await _blurController.forward();
+    if (_blurSeconds > 0) {
+      await _blurController.forward();
+    } else {
+      _blurController.value = 1;
+    }
 
-    // স্পষ্ট অবস্থায় আরও ৮ সেকেন্ড থাকবে
-    await Future.delayed(const Duration(seconds: 4));
+    if (_clearSeconds > 0) {
+      await Future.delayed(
+        Duration(seconds: _clearSeconds),
+      );
+    }
 
     if (!mounted) return;
 
@@ -97,19 +168,33 @@ class _StartupScreenState extends State<StartupScreen>
   }
 
   Future<void> _startProgress() async {
-    // ১% থেকে ১০০% পর্যন্ত মোট ৩০ সেকেন্ড
-    for (int value = 1; value <= 100; value++) {
-      await Future.delayed(const Duration(milliseconds: 300));
-
+    if (_progressSeconds == 0) {
       if (!mounted) return;
 
       setState(() {
-        _progress = value;
+        _progress = 100;
       });
+    } else {
+      final interval = Duration(
+        milliseconds: (_progressSeconds * 1000 / 100).round(),
+      );
+
+      for (int value = 1; value <= 100; value++) {
+        await Future.delayed(interval);
+
+        if (!mounted) return;
+
+        setState(() {
+          _progress = value;
+        });
+      }
     }
 
-    // ১০০% হওয়ার পর ২ সেকেন্ড থাকবে
-    await Future.delayed(const Duration(seconds: 2));
+    if (_finishSeconds > 0) {
+      await Future.delayed(
+        Duration(seconds: _finishSeconds),
+      );
+    }
 
     if (!mounted) return;
 
@@ -157,12 +242,27 @@ class _StartupScreenState extends State<StartupScreen>
               ),
             );
           },
-          child: Image.asset(
-            'assets/splash/file_00000000c4b4821187bb08373b0fdbb8.png',
-            fit: BoxFit.contain,
-            width: double.infinity,
-            height: double.infinity,
-          ),
+          child: _image1Url != null && _image1Url!.isNotEmpty
+              ? Image.network(
+                  _image1Url!,
+                  fit: BoxFit.contain,
+                  width: double.infinity,
+                  height: double.infinity,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Image.asset(
+                      'assets/splash/file_00000000c4b4821187bb08373b0fdbb8.png',
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                      height: double.infinity,
+                    );
+                  },
+                )
+              : Image.asset(
+                  'assets/splash/file_00000000c4b4821187bb08373b0fdbb8.png',
+                  fit: BoxFit.contain,
+                  width: double.infinity,
+                  height: double.infinity,
+                ),
         ),
       ),
     );
@@ -174,10 +274,21 @@ class _StartupScreenState extends State<StartupScreen>
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.asset(
-            'assets/splash/1795784598864.jpg',
-            fit: BoxFit.cover,
-          ),
+          _image2Url != null && _image2Url!.isNotEmpty
+              ? Image.network(
+                  _image2Url!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Image.asset(
+                      'assets/splash/1795784598864.jpg',
+                      fit: BoxFit.cover,
+                    );
+                  },
+                )
+              : Image.asset(
+                  'assets/splash/1795784598864.jpg',
+                  fit: BoxFit.cover,
+                ),
 
           Align(
             alignment: Alignment.bottomCenter,
