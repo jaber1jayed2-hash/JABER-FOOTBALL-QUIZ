@@ -9,9 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <style>
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
@@ -26,9 +24,7 @@ header {
     border-bottom: 2px solid #16c766;
 }
 
-h2 {
-    color: #20e879;
-}
+h2 { color: #20e879; }
 
 main {
     max-width: 1100px;
@@ -82,8 +78,7 @@ label {
     font-weight: bold;
 }
 
-small,
-.status {
+small, .status {
     color: #b7c8bd;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -116,9 +111,7 @@ img {
     height: auto;
 }
 
-.hidden {
-    display: none !important;
-}
+.hidden { display: none !important; }
 
 .divider {
     border: 0;
@@ -126,9 +119,7 @@ img {
     margin: 22px 0;
 }
 
-.numberInput {
-    font-size: 18px;
-}
+.numberInput { font-size: 18px; }
 
 .note {
     background: #1a3022;
@@ -155,10 +146,8 @@ img {
 
 <main>
 
-    <!-- Dashboard Return -->
     <div class="card">
-        <button
-            class="secondary"
+        <button class="secondary"
             onclick="location.href='index.html'">
             ← Admin Dashboard-এ ফিরে যান
         </button>
@@ -168,38 +157,35 @@ img {
         </p>
     </div>
 
-    <!-- Main Management -->
     <div id="work" class="hidden">
 
-        <!-- Image Management -->
+        <!-- IMAGE MANAGEMENT -->
+
         <div class="card">
 
             <h2>🖼️ Loading Screen Images</h2>
 
             <p class="status">
                 দুটি Loading image পরিবর্তন ও সংরক্ষণ করুন।
+                সর্বোচ্চ ৫০ MB পর্যন্ত ছবি নির্বাচন করা যাবে।
             </p>
 
             <label>Loading Image 1</label>
 
-            <input
-                id="file1"
+            <input id="file1"
                 type="file"
                 accept="image/*">
 
-            <img
-                id="preview1"
+            <img id="preview1"
                 class="preview hidden">
 
             <label>Loading Image 2</label>
 
-            <input
-                id="file2"
+            <input id="file2"
                 type="file"
                 accept="image/*">
 
-            <img
-                id="preview2"
+            <img id="preview2"
                 class="preview hidden">
 
             <button id="saveImages">
@@ -210,13 +196,14 @@ img {
 
         </div>
 
-        <!-- Timing Management -->
+        <!-- TIMING MANAGEMENT -->
+
         <div class="card">
 
             <h2>⏱️ Loading Screen Timing Management</h2>
 
             <p class="note">
-                এখানে প্রতিটি সময় সেকেন্ড হিসেবে নির্ধারণ করুন।
+                প্রতিটি সময় সেকেন্ড হিসেবে নির্ধারণ করুন।
                 Save করার পর Flutter অ্যাপ নতুন সেটিংস ব্যবহার করবে।
             </p>
 
@@ -226,8 +213,7 @@ img {
                     Blur থেকে স্পষ্ট হওয়ার সময় (সেকেন্ড)
                 </label>
 
-                <input
-                    id="blurTime"
+                <input id="blurTime"
                     class="numberInput"
                     type="number"
                     min="0"
@@ -247,8 +233,7 @@ img {
                     স্পষ্ট অবস্থায় থাকার সময় (সেকেন্ড)
                 </label>
 
-                <input
-                    id="clearTime"
+                <input id="clearTime"
                     class="numberInput"
                     type="number"
                     min="0"
@@ -268,8 +253,7 @@ img {
                     Progress Bar 0% থেকে 100% হওয়ার সময় (সেকেন্ড)
                 </label>
 
-                <input
-                    id="progressTime"
+                <input id="progressTime"
                     class="numberInput"
                     type="number"
                     min="1"
@@ -289,8 +273,7 @@ img {
                     100% হওয়ার পর অপেক্ষার সময় (সেকেন্ড)
                 </label>
 
-                <input
-                    id="finishTime"
+                <input id="finishTime"
                     class="numberInput"
                     type="number"
                     min="0"
@@ -349,10 +332,6 @@ let urls = {
     loading_image_2_url: ""
 };
 
-// ==========================================
-// DEFAULT TIMING VALUES
-// ==========================================
-
 const DEFAULT_TIMINGS = {
     loading_blur_seconds: 2,
     loading_clear_seconds: 4,
@@ -361,7 +340,7 @@ const DEFAULT_TIMINGS = {
 };
 
 // ==========================================
-// TIMEOUT HELPER
+// TIMEOUT
 // ==========================================
 
 function withTimeout(promise, milliseconds, message) {
@@ -373,6 +352,49 @@ function withTimeout(promise, milliseconds, message) {
             }, milliseconds);
         })
     ]);
+}
+
+// ==========================================
+// ERROR DETAILS
+// ==========================================
+
+function errorDetails(error) {
+
+    if (!error) {
+        return "Unknown error";
+    }
+
+    let parts = [];
+
+    if (error.message) {
+        parts.push("Message: " + error.message);
+    }
+
+    if (error.details) {
+        parts.push("Details: " + error.details);
+    }
+
+    if (error.hint) {
+        parts.push("Hint: " + error.hint);
+    }
+
+    if (error.code) {
+        parts.push("Code: " + error.code);
+    }
+
+    if (error.statusCode) {
+        parts.push("Status: " + error.statusCode);
+    }
+
+    if (error.status) {
+        parts.push("HTTP Status: " + error.status);
+    }
+
+    if (parts.length === 0) {
+        parts.push(String(error));
+    }
+
+    return parts.join("\n");
 }
 
 // ==========================================
@@ -391,7 +413,7 @@ async function guard() {
         const { data, error } = await withTimeout(
             db.auth.getSession(),
             12000,
-            "Session যাচাই করতে বেশি সময় লাগছে। Dashboard থেকে আবার Login করুন।"
+            "Session যাচাই Timeout হয়েছে। Dashboard থেকে আবার Login করুন।"
         );
 
         if (error) {
@@ -440,7 +462,7 @@ async function guard() {
         adminVerified = false;
 
         status.textContent =
-            "❌ " + (error.message || "Admin যাচাই ব্যর্থ");
+            "❌ " + errorDetails(error);
 
     }
 }
@@ -463,7 +485,7 @@ async function saveSetting(key, value) {
             }
         ),
         15000,
-        "Settings সংরক্ষণ Timeout হয়েছে।"
+        "app_settings-এ সংরক্ষণ Timeout হয়েছে।"
     );
 
     if (error) {
@@ -485,8 +507,8 @@ function validFile(file) {
         return "শুধু Image File নির্বাচন করুন।";
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-        return "ছবির সাইজ ১০ MB-এর বেশি হতে পারবে না।";
+    if (file.size > 50 * 1024 * 1024) {
+        return "ছবির সাইজ ৫০ MB-এর বেশি হতে পারবে না।";
     }
 
     return "";
@@ -597,15 +619,15 @@ async function init() {
     } catch (error) {
 
         $("imageStatus").textContent =
-            "ছবি লোড: " + error.message;
+            "ছবি লোড Error:\n" + errorDetails(error);
 
         $("timingStatus").textContent =
-            "Timing লোড: " + error.message;
+            "Timing লোড Error:\n" + errorDetails(error);
 
     }
 
     // ======================================
-    // IMAGE PREVIEW EVENTS
+    // PREVIEW EVENTS
     // ======================================
 
     ["file1", "file2"].forEach((id, index) => {
@@ -636,15 +658,21 @@ async function init() {
 
                 $(id).value = "";
 
+                showPreview(
+                    "preview" + (index + 1),
+                    urls[
+                        "loading_image_" +
+                        (index + 1) +
+                        "_url"
+                    ]
+                );
+
                 return;
             }
 
-            const objectUrl =
-                URL.createObjectURL(file);
-
             showPreview(
                 "preview" + (index + 1),
-                objectUrl
+                URL.createObjectURL(file)
             );
 
         });
@@ -662,6 +690,8 @@ $("saveImages").addEventListener(
     async () => {
 
         if (!adminVerified) {
+            $("imageStatus").textContent =
+                "Admin অনুমতি যাচাই করা হয়নি।";
             return;
         }
 
@@ -670,7 +700,7 @@ $("saveImages").addEventListener(
         button.disabled = true;
 
         $("imageStatus").textContent =
-            "ছবি সংরক্ষণ হচ্ছে...";
+            "ছবি সংরক্ষণ শুরু হচ্ছে...";
 
         try {
 
@@ -691,6 +721,10 @@ $("saveImages").addEventListener(
                     throw new Error(validation);
                 }
 
+                $("imageStatus").textContent =
+                    "Image " + i +
+                    ": Storage Upload হচ্ছে...";
+
                 const extension =
                     (file.name.split(".").pop() || "png")
                     .replace(/[^a-z0-9]/gi, "");
@@ -703,8 +737,13 @@ $("saveImages").addEventListener(
                     "." +
                     extension;
 
-                const { error: uploadError } =
-                    await withTimeout(
+                // STEP 1: STORAGE UPLOAD
+
+                let uploadResult;
+
+                try {
+
+                    uploadResult = await withTimeout(
                         db.storage
                             .from("app-assets")
                             .upload(
@@ -715,28 +754,82 @@ $("saveImages").addEventListener(
                                     contentType: file.type
                                 }
                             ),
-                        30000,
-                        "ছবি Upload Timeout হয়েছে।"
+                        60000,
+                        "Storage Upload Timeout: ৬০ সেকেন্ডের মধ্যে উত্তর পাওয়া যায়নি।"
                     );
 
-                if (uploadError) {
-                    throw uploadError;
+                } catch (uploadException) {
+
+                    throw new Error(
+                        "STEP 1 FAILED: Storage Upload\n\n" +
+                        errorDetails(uploadException)
+                    );
+
                 }
 
-                const { data } =
-                    db.storage
-                        .from("app-assets")
-                        .getPublicUrl(path);
+                if (uploadResult.error) {
 
-                const publicUrl =
-                    data.publicUrl;
+                    throw new Error(
+                        "STEP 1 FAILED: Storage Upload\n\n" +
+                        errorDetails(uploadResult.error)
+                    );
 
-                await saveSetting(
-                    "loading_image_" +
-                    i +
-                    "_url",
-                    publicUrl
-                );
+                }
+
+                // STEP 2: GET PUBLIC URL
+
+                let publicUrl;
+
+                try {
+
+                    const { data } =
+                        db.storage
+                            .from("app-assets")
+                            .getPublicUrl(path);
+
+                    publicUrl = data?.publicUrl;
+
+                    if (!publicUrl) {
+                        throw new Error(
+                            "Public URL পাওয়া যায়নি।"
+                        );
+                    }
+
+                } catch (urlError) {
+
+                    throw new Error(
+                        "STEP 2 FAILED: Public URL\n\n" +
+                        errorDetails(urlError)
+                    );
+
+                }
+
+                // STEP 3: SAVE URL TO APP_SETTINGS
+
+                $("imageStatus").textContent =
+                    "Image " + i +
+                    ": app_settings-এ URL সংরক্ষণ হচ্ছে...";
+
+                try {
+
+                    await saveSetting(
+                        "loading_image_" +
+                        i +
+                        "_url",
+                        publicUrl
+                    );
+
+                } catch (settingError) {
+
+                    throw new Error(
+                        "STEP 3 FAILED: app_settings-এ URL সংরক্ষণ\n\n" +
+                        errorDetails(settingError) +
+                        "\n\nছবি Storage-এ Upload হতে পারে, কিন্তু URL সংরক্ষণ হয়নি।"
+                    );
+
+                }
+
+                // STEP 4: UPDATE PREVIEW
 
                 urls[
                     "loading_image_" +
@@ -763,15 +856,17 @@ $("saveImages").addEventListener(
             } else {
 
                 $("imageStatus").textContent =
+                    "✅ " +
                     savedCount +
-                    "টি ছবি সফলভাবে সংরক্ষণ হয়েছে।";
+                    "টি ছবি সফলভাবে Upload ও Settings-এ সংরক্ষণ হয়েছে।";
 
             }
 
         } catch (error) {
 
             $("imageStatus").textContent =
-                "Error: " + error.message;
+                "❌ সংরক্ষণ ব্যর্থ:\n\n" +
+                errorDetails(error);
 
         } finally {
 
@@ -815,6 +910,8 @@ $("saveTiming").addEventListener(
     async () => {
 
         if (!adminVerified) {
+            $("timingStatus").textContent =
+                "Admin অনুমতি যাচাই করা হয়নি।";
             return;
         }
 
@@ -828,32 +925,16 @@ $("saveTiming").addEventListener(
         try {
 
             const blurTime =
-                validateTiming(
-                    "blurTime",
-                    0,
-                    120
-                );
+                validateTiming("blurTime", 0, 120);
 
             const clearTime =
-                validateTiming(
-                    "clearTime",
-                    0,
-                    600
-                );
+                validateTiming("clearTime", 0, 600);
 
             const progressTime =
-                validateTiming(
-                    "progressTime",
-                    1,
-                    600
-                );
+                validateTiming("progressTime", 1, 600);
 
             const finishTime =
-                validateTiming(
-                    "finishTime",
-                    0,
-                    600
-                );
+                validateTiming("finishTime", 0, 600);
 
             await saveSetting(
                 "loading_blur_seconds",
@@ -881,7 +962,8 @@ $("saveTiming").addEventListener(
         } catch (error) {
 
             $("timingStatus").textContent =
-                "Error: " + error.message;
+                "❌ Timing Error:\n" +
+                errorDetails(error);
 
         } finally {
 
