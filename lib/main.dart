@@ -71,13 +71,12 @@ class _StartupScreenState extends State<StartupScreen>
   String? _image1Url;
   String? _image2Url;
 
+  String? _image1SettingsError;
+
   int _blurSeconds = 2;
   int _clearSeconds = 4;
   int _progressSeconds = 30;
   int _finishSeconds = 2;
-
-  static const String _image1Fallback =
-      'assets/splash/file_00000000c4b4821187bb08373b0fdbb8.png';
 
   static const String _image2Fallback =
       'assets/splash/1795784598864.jpg';
@@ -118,11 +117,15 @@ class _StartupScreenState extends State<StartupScreen>
         'loading_finish_seconds',
       ]);
 
+      bool image1SettingFound = false;
+
       for (final row in response) {
         final key = row['key']?.toString();
         final value = row['value']?.toString().trim();
 
         if (key == 'loading_image_1_url') {
+          image1SettingFound = true;
+
           _image1Url = (value != null && value.isNotEmpty)
               ? value
               : null;
@@ -140,11 +143,30 @@ class _StartupScreenState extends State<StartupScreen>
           _finishSeconds = _parseSeconds(value, 2);
         }
       }
+
+      if (!image1SettingFound) {
+        _image1SettingsError =
+            'SUPABASE SETTINGS ERROR\n\n'
+            'loading_image_1_url Row পাওয়া যায়নি।\n\n'
+            'app_settings টেবিলে Image 1-এর '
+            'সেটিং অনুপস্থিত।';
+      }
+
+      if (_image1Url == null && image1SettingFound) {
+        _image1SettingsError =
+            'IMAGE 1 URL EMPTY\n\n'
+            'Supabase থেকে Image 1-এর URL পাওয়া গেছে, '
+            'কিন্তু URL খালি।';
+      }
     } catch (e) {
-      debugPrint('Loading screen settings error: $e');
+      _image1SettingsError =
+          'SUPABASE SETTINGS READ ERROR\n\n'
+          'Image 1-এর Settings পড়তে সমস্যা হয়েছে।\n\n'
+          'ERROR:\n$e';
     }
 
     debugPrint('Image 1 URL: $_image1Url');
+    debugPrint('Image 1 Settings Error: $_image1SettingsError');
     debugPrint('Image 2 URL: $_image2Url');
   }
 
@@ -219,13 +241,19 @@ class _StartupScreenState extends State<StartupScreen>
   Widget _buildImage1() {
     final url = _image1Url;
 
+    if (_image1SettingsError != null) {
+      return _diagnosticScreen(
+        title: 'IMAGE 1 SETTINGS PROBLEM',
+        message: _image1SettingsError!,
+      );
+    }
+
     if (url == null || url.isEmpty) {
-      return Image.asset(
-        _image1Fallback,
-        key: const ValueKey('image1_fallback'),
-        fit: BoxFit.contain,
-        width: double.infinity,
-        height: double.infinity,
+      return _diagnosticScreen(
+        title: 'IMAGE 1 URL NOT FOUND',
+        message:
+            'Image 1-এর URL পাওয়া যায়নি।\n\n'
+            'Supabase app_settings টেবিল পরীক্ষা করুন।',
       );
     }
 
@@ -241,22 +269,107 @@ class _StartupScreenState extends State<StartupScreen>
           return child;
         }
 
-        return const Center(
-          child: CircularProgressIndicator(
-            color: Color(0xFF27D66B),
-          ),
+        return _diagnosticScreen(
+          title: 'IMAGE 1 LOADING',
+          message:
+              'Supabase থেকে Image 1 আসছে...\n\n'
+              'URL:\n$url',
+          showSpinner: true,
         );
       },
       errorBuilder: (context, error, stackTrace) {
-        debugPrint('Image 1 loading error: $error');
+        debugPrint('IMAGE 1 NETWORK ERROR: $error');
+        debugPrint('IMAGE 1 URL: $url');
 
-        return Image.asset(
-          _image1Fallback,
-          fit: BoxFit.contain,
-          width: double.infinity,
-          height: double.infinity,
+        return _diagnosticScreen(
+          title: 'IMAGE 1 NETWORK ERROR',
+          message:
+              'Image 1 লোড করা যায়নি।\n\n'
+              'URL:\n$url\n\n'
+              'ERROR DETAILS:\n$error',
         );
       },
+    );
+  }
+
+  Widget _diagnosticScreen({
+    required String title,
+    required String message,
+    bool showSpinner = false,
+  }) {
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      color: const Color(0xFF090D0B),
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.error_outline,
+                color: Color(0xFFFF5252),
+                size: 60,
+              ),
+
+              const SizedBox(height: 20),
+
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Color(0xFFFF5252),
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              if (showSpinner) ...[
+                const CircularProgressIndicator(
+                  color: Color(0xFF27D66B),
+                ),
+                const SizedBox(height: 20),
+              ],
+
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF151D18),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: const Color(0xFF27D66B),
+                  ),
+                ),
+                child: SelectableText(
+                  message,
+                  textAlign: TextAlign.left,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              const Text(
+                'JABER FOOTBALL QUIZ',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Color(0xFF27D66B),
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
