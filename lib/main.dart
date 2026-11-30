@@ -71,7 +71,7 @@ class _StartupScreenState extends State<StartupScreen>
   String? _image1Url;
   String? _image2Url;
 
-  String? _image1SettingsError;
+  String? _image1Error;
 
   int _blurSeconds = 2;
   int _clearSeconds = 4;
@@ -103,13 +103,64 @@ class _StartupScreenState extends State<StartupScreen>
     await _startSequence();
   }
 
-  Future<void> _loadSettings() async {
+  // Image 1-এর Settings আলাদাভাবে পড়া হচ্ছে
+  Future<void> _loadImage1Setting() async {
+    try {
+      final response = await Supabase.instance.client
+          .from('app_settings')
+          .select('value')
+          .eq('key', 'loading_image_1_url')
+          .maybeSingle();
+
+      if (response == null) {
+        _image1Url = null;
+
+        _image1Error =
+            'IMAGE 1 ROW NOT FOUND\n\n'
+            'Supabase app_settings টেবিলে '
+            'loading_image_1_url Row পাওয়া যায়নি।';
+
+        debugPrint('IMAGE 1 ROW NOT FOUND');
+        return;
+      }
+
+      final value = response['value']?.toString().trim();
+
+      if (value == null || value.isEmpty) {
+        _image1Url = null;
+
+        _image1Error =
+            'IMAGE 1 VALUE EMPTY\n\n'
+            'loading_image_1_url Row পাওয়া গেছে, '
+            'কিন্তু Value খালি।';
+
+        debugPrint('IMAGE 1 VALUE EMPTY');
+        return;
+      }
+
+      _image1Url = value;
+      _image1Error = null;
+
+      debugPrint('IMAGE 1 URL SUCCESS: $_image1Url');
+    } catch (e) {
+      _image1Url = null;
+
+      _image1Error =
+          'IMAGE 1 SUPABASE QUERY ERROR\n\n'
+          'Image 1-এর Settings পড়তে ব্যর্থ হয়েছে।\n\n'
+          'ERROR DETAILS:\n$e';
+
+      debugPrint('IMAGE 1 QUERY ERROR: $e');
+    }
+  }
+
+  // Image 2 ও Timing Settings পড়া হচ্ছে
+  Future<void> _loadOtherSettings() async {
     try {
       final response = await Supabase.instance.client
           .from('app_settings')
           .select('key,value')
           .inFilter('key', [
-        'loading_image_1_url',
         'loading_image_2_url',
         'loading_blur_seconds',
         'loading_clear_seconds',
@@ -117,22 +168,13 @@ class _StartupScreenState extends State<StartupScreen>
         'loading_finish_seconds',
       ]);
 
-      bool image1SettingFound = false;
-
       for (final row in response) {
         final key = row['key']?.toString();
         final value = row['value']?.toString().trim();
 
-        if (key == 'loading_image_1_url') {
-          image1SettingFound = true;
-
-          _image1Url = (value != null && value.isNotEmpty)
-              ? value
-              : null;
-        } else if (key == 'loading_image_2_url') {
-          _image2Url = (value != null && value.isNotEmpty)
-              ? value
-              : null;
+        if (key == 'loading_image_2_url') {
+          _image2Url =
+              (value != null && value.isNotEmpty) ? value : null;
         } else if (key == 'loading_blur_seconds') {
           _blurSeconds = _parseSeconds(value, 2);
         } else if (key == 'loading_clear_seconds') {
@@ -143,31 +185,18 @@ class _StartupScreenState extends State<StartupScreen>
           _finishSeconds = _parseSeconds(value, 2);
         }
       }
-
-      if (!image1SettingFound) {
-        _image1SettingsError =
-            'SUPABASE SETTINGS ERROR\n\n'
-            'loading_image_1_url Row পাওয়া যায়নি।\n\n'
-            'app_settings টেবিলে Image 1-এর '
-            'সেটিং অনুপস্থিত।';
-      }
-
-      if (_image1Url == null && image1SettingFound) {
-        _image1SettingsError =
-            'IMAGE 1 URL EMPTY\n\n'
-            'Supabase থেকে Image 1-এর URL পাওয়া গেছে, '
-            'কিন্তু URL খালি।';
-      }
     } catch (e) {
-      _image1SettingsError =
-          'SUPABASE SETTINGS READ ERROR\n\n'
-          'Image 1-এর Settings পড়তে সমস্যা হয়েছে।\n\n'
-          'ERROR:\n$e';
+      debugPrint('OTHER SETTINGS ERROR: $e');
     }
+  }
 
-    debugPrint('Image 1 URL: $_image1Url');
-    debugPrint('Image 1 Settings Error: $_image1SettingsError');
-    debugPrint('Image 2 URL: $_image2Url');
+  Future<void> _loadSettings() async {
+    await _loadImage1Setting();
+    await _loadOtherSettings();
+
+    debugPrint('FINAL IMAGE 1 URL: $_image1Url');
+    debugPrint('IMAGE 1 ERROR: $_image1Error');
+    debugPrint('IMAGE 2 URL: $_image2Url');
   }
 
   int _parseSeconds(dynamic value, int fallback) {
@@ -241,22 +270,22 @@ class _StartupScreenState extends State<StartupScreen>
   Widget _buildImage1() {
     final url = _image1Url;
 
-    if (_image1SettingsError != null) {
+    // Supabase থেকে URL না পাওয়া গেলে Error দেখাবে
+    if (_image1Error != null) {
       return _diagnosticScreen(
-        title: 'IMAGE 1 SETTINGS PROBLEM',
-        message: _image1SettingsError!,
+        title: 'IMAGE 1 SETTINGS ERROR',
+        message: _image1Error!,
       );
     }
 
     if (url == null || url.isEmpty) {
       return _diagnosticScreen(
         title: 'IMAGE 1 URL NOT FOUND',
-        message:
-            'Image 1-এর URL পাওয়া যায়নি।\n\n'
-            'Supabase app_settings টেবিল পরীক্ষা করুন।',
+        message: 'Image 1-এর URL পাওয়া যায়নি।',
       );
     }
 
+    // URL পাওয়া গেলে সরাসরি Network Image দেখাবে
     return Image.network(
       url,
       key: ValueKey('admin_image1_$url'),
@@ -271,9 +300,7 @@ class _StartupScreenState extends State<StartupScreen>
 
         return _diagnosticScreen(
           title: 'IMAGE 1 LOADING',
-          message:
-              'Supabase থেকে Image 1 আসছে...\n\n'
-              'URL:\n$url',
+          message: 'Image 1 লোড হচ্ছে...\n\nURL:\n$url',
           showSpinner: true,
         );
       },
@@ -312,7 +339,6 @@ class _StartupScreenState extends State<StartupScreen>
                 color: Color(0xFFFF5252),
                 size: 60,
               ),
-
               const SizedBox(height: 20),
 
               Text(
@@ -389,7 +415,7 @@ class _StartupScreenState extends State<StartupScreen>
       fit: BoxFit.cover,
       gaplessPlayback: false,
       errorBuilder: (context, error, stackTrace) {
-        debugPrint('Image 2 loading error: $error');
+        debugPrint('IMAGE 2 NETWORK ERROR: $error');
 
         return Image.asset(
           _image2Fallback,
