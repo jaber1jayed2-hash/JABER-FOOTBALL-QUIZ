@@ -100,6 +100,7 @@ hr{border:0;border-top:1px solid #304238;margin:20px 0}
 </div>
 
 <div id="actionPanel" class="card hidden">
+
 <h3>🎁 XP / পয়েন্ট প্রদান</h3>
 <div id="selectedUser"></div>
 
@@ -124,6 +125,35 @@ hr{border:0;border-top:1px solid #304238;margin:20px 0}
 
 <hr>
 
+<h3>➖ XP / পয়েন্ট কাটা</h3>
+
+<div class="user">
+<p><b>বর্তমান XP:</b> <span id="removeXPBalance">0</span></p>
+<p><b>বর্তমান Points:</b> <span id="removePointsBalance">0</span></p>
+</div>
+
+<div class="grid">
+<div>
+<label>কত XP কাটবেন?</label>
+<input id="removeXPAmount" type="number" min="1" placeholder="XP পরিমাণ">
+</div>
+
+<div>
+<label>কত Points কাটবেন?</label>
+<input id="removePointAmount" type="number" min="1" placeholder="Points পরিমাণ">
+</div>
+</div>
+
+<label>কাটার কারণ</label>
+<textarea id="removeReason" placeholder="কেন XP / Points কাটছেন লিখুন"></textarea>
+
+<div class="grid">
+<button class="danger" onclick="removeXP()">XP কাটা</button>
+<button class="danger" onclick="removePoints()">Points কাটা</button>
+</div>
+
+<hr>
+
 <h3>🚫 Ban / Unban</h3>
 <label>Ban-এর কারণ</label>
 <textarea id="banReason" placeholder="Ban করার কারণ লিখুন"></textarea>
@@ -132,6 +162,7 @@ hr{border:0;border-top:1px solid #304238;margin:20px 0}
 <button class="danger" onclick="banUser()">Ban ব্যবহারকারী</button>
 <button class="primary" onclick="unbanUser()">Unban ব্যবহারকারী</button>
 </div>
+
 </div>
 
 <div class="card">
@@ -431,6 +462,9 @@ async function selectUser(id){
   document.getElementById("statXP").textContent=fmt(data.xp);
   document.getElementById("statPoints").textContent=fmt(data.total_points);
 
+  document.getElementById("removeXPBalance").textContent=fmt(data.xp);
+  document.getElementById("removePointsBalance").textContent=fmt(data.total_points);
+
   message("ব্যবহারকারী নির্বাচন করা হয়েছে।");
 
  }catch(e){
@@ -510,6 +544,108 @@ async function giftPoints(){
   document.getElementById("giftReason").value="";
 
   message("পয়েন্ট সফলভাবে প্রদান করা হয়েছে!");
+
+  await selectUser(selectedUser.id);
+  await loadUsers();
+  await loadHistory();
+
+ }catch(e){
+  message(e.message,false);
+ }
+}
+
+async function removeXP(){
+
+ if(!adminVerified||!selectedUser)return;
+
+ const amount=parseInt(document.getElementById("removeXPAmount").value);
+ const reason=document.getElementById("removeReason").value.trim();
+
+ if(!Number.isSafeInteger(amount)||amount<=0){
+  message("সঠিক XP পরিমাণ লিখুন।",false);
+  return;
+ }
+
+ if(amount>Number(selectedUser.xp||0)){
+  message("ব্যবহারকারীর বর্তমান XP-এর চেয়ে বেশি XP কাটতে পারবেন না।",false);
+  return;
+ }
+
+ if(!reason){
+  message("XP কাটার কারণ লিখুন।",false);
+  return;
+ }
+
+ if(!confirm("এই ব্যবহারকারীর "+amount+" XP কাটবেন?"))return;
+
+ try{
+
+  const {error}=await db.rpc("admin_remove_xp",{
+   p_user_id:selectedUser.id,
+   p_amount:amount,
+   p_reason:reason
+  });
+
+  if(error){
+   message(error.message,false);
+   return;
+  }
+
+  document.getElementById("removeXPAmount").value="";
+  document.getElementById("removeReason").value="";
+
+  message("XP সফলভাবে কাটা হয়েছে!");
+
+  await selectUser(selectedUser.id);
+  await loadUsers();
+  await loadHistory();
+
+ }catch(e){
+  message(e.message,false);
+ }
+}
+
+async function removePoints(){
+
+ if(!adminVerified||!selectedUser)return;
+
+ const amount=parseInt(document.getElementById("removePointAmount").value);
+ const reason=document.getElementById("removeReason").value.trim();
+
+ if(!Number.isSafeInteger(amount)||amount<=0){
+  message("সঠিক Points পরিমাণ লিখুন।",false);
+  return;
+ }
+
+ if(amount>Number(selectedUser.total_points||0)){
+  message("ব্যবহারকারীর বর্তমান Points-এর চেয়ে বেশি Points কাটতে পারবেন না।",false);
+  return;
+ }
+
+ if(!reason){
+  message("Points কাটার কারণ লিখুন।",false);
+  return;
+ }
+
+ if(!confirm("এই ব্যবহারকারীর "+amount+" Points কাটবেন?"))return;
+
+ try{
+
+  const {error}=await db.rpc("admin_remove_points",{
+   p_user_id:selectedUser.id,
+   p_amount:amount,
+   p_reason:reason
+  });
+
+  if(error){
+   message(error.message,false);
+   return;
+  }
+
+  document.getElementById("removePointAmount").value="";
+  document.getElementById("removeReason").value="";
+
+  message("Points সফলভাবে কাটা হয়েছে!");
 
   await selectUser(selectedUser.id);
   await loadUsers();
