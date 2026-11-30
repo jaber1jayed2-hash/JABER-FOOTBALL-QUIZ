@@ -1,6 +1,8 @@
 
 import 'dart:async';
 import 'dart:ui';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -71,6 +73,10 @@ class _StartupScreenState extends State<StartupScreen>
   String? _image1Url;
   String? _image2Url;
 
+  Uint8List? _image1Bytes;
+
+  String _image1Diagnostic = 'STARTING IMAGE 1 DIAGNOSTIC...';
+
   String? _image1Error;
 
   int _blurSeconds = 2;
@@ -103,58 +109,309 @@ class _StartupScreenState extends State<StartupScreen>
     await _startSequence();
   }
 
-  // Image 1-এর Settings আলাদাভাবে পড়া হচ্ছে
+  // =========================================
+  // IMAGE 1: SUPABASE ROW DIAGNOSTIC
+  // =========================================
+
   Future<void> _loadImage1Setting() async {
+    _setDiagnostic('STEP 1: SUPABASE QUERY STARTED');
+
     try {
+      debugPrint('IMAGE 1: Query started');
+
       final response = await Supabase.instance.client
           .from('app_settings')
-          .select('value')
-          .eq('key', 'loading_image_1_url')
-          .maybeSingle();
+          .select('key,value')
+          .eq('key', 'loading_image_1_url');
 
-      if (response == null) {
+      debugPrint('IMAGE 1 QUERY RESPONSE: $response');
+
+      if (response is List && response.isEmpty) {
         _image1Url = null;
 
-        _image1Error =
-            'IMAGE 1 ROW NOT FOUND\n\n'
-            'Supabase app_settings টেবিলে '
-            'loading_image_1_url Row পাওয়া যায়নি।';
+        _image1Error = 'ROW NOT FOUND';
 
-        debugPrint('IMAGE 1 ROW NOT FOUND');
+        _setDiagnostic(
+          'STEP 1 FAILED: ROW NOT FOUND\n\n'
+          'Supabase query সফল হয়েছে, '
+          'কিন্তু কোনো Row ফেরত আসেনি.\n\n'
+          'Requested key:\n'
+          'loading_image_1_url\n\n'
+          'Returned rows: 0',
+        );
+
         return;
       }
 
-      final value = response['value']?.toString().trim();
+      if (response is! List) {
+        _image1Error = 'UNEXPECTED RESPONSE';
+
+        _setDiagnostic(
+          'STEP 1 FAILED: UNEXPECTED RESPONSE\n\n'
+          'Supabase থেকে প্রত্যাশিত List পাওয়া যায়নি.\n\n'
+          'Response:\n$response',
+        );
+
+        return;
+      }
+
+      _setDiagnostic(
+        'STEP 1 SUCCESS: ROW FOUND\n\n'
+        'Returned rows: ${response.length}',
+      );
+
+      final row = response.first;
+
+      if (row is! Map) {
+        _image1Error = 'ROW FORMAT ERROR';
+
+        _setDiagnostic(
+          'STEP 1 FAILED: ROW FORMAT ERROR\n\n'
+          'Row Map format-এ নেই.\n\n'
+          'Row:\n$row',
+        );
+
+        return;
+      }
+
+      final returnedKey = row['key'];
+      final returnedValue = row['value'];
+
+      debugPrint('IMAGE 1 KEY: $returnedKey');
+      debugPrint('IMAGE 1 VALUE: $returnedValue');
+
+      if (returnedKey?.toString() !=
+          'loading_image_1_url') {
+        _image1Error = 'KEY MISMATCH';
+
+        _setDiagnostic(
+          'STEP 1 FAILED: KEY MISMATCH\n\n'
+          'Expected key:\nloading_image_1_url\n\n'
+          'Actual key:\n$returnedKey',
+        );
+
+        return;
+      }
+
+      _setDiagnostic(
+        'STEP 1 SUCCESS: ROW FOUND\n\n'
+        'Key:\n$returnedKey\n\n'
+        'Value type:\n${returnedValue.runtimeType}',
+      );
+
+      final value = returnedValue?.toString().trim();
 
       if (value == null || value.isEmpty) {
         _image1Url = null;
+        _image1Error = 'VALUE EMPTY';
 
-        _image1Error =
-            'IMAGE 1 VALUE EMPTY\n\n'
-            'loading_image_1_url Row পাওয়া গেছে, '
-            'কিন্তু Value খালি।';
+        _setDiagnostic(
+          'STEP 2 FAILED: VALUE EMPTY\n\n'
+          'Row পাওয়া গেছে.\n'
+          'Key সঠিক.\n'
+          'কিন্তু Value খালি.',
+        );
 
-        debugPrint('IMAGE 1 VALUE EMPTY');
+        return;
+      }
+
+      final parsedUri = Uri.tryParse(value);
+
+      if (parsedUri == null ||
+          !parsedUri.hasScheme ||
+          (parsedUri.scheme != 'https' &&
+              parsedUri.scheme != 'http')) {
+        _image1Url = value;
+        _image1Error = 'INVALID URL';
+
+        _setDiagnostic(
+          'STEP 2 FAILED: INVALID URL\n\n'
+          'Supabase Value পড়া হয়েছে.\n'
+          'কিন্তু URL format সঠিক নয়.\n\n'
+          'Value:\n$value',
+        );
+
         return;
       }
 
       _image1Url = value;
       _image1Error = null;
 
-      debugPrint('IMAGE 1 URL SUCCESS: $_image1Url');
-    } catch (e) {
-      _image1Url = null;
+      _setDiagnostic(
+        'STEP 2 SUCCESS: URL FOUND\n\n'
+        'Supabase Row পাওয়া গেছে.\n'
+        'Value পাওয়া গেছে.\n'
+        'URL format সঠিক.\n\n'
+        'URL:\n$value',
+      );
 
-      _image1Error =
-          'IMAGE 1 SUPABASE QUERY ERROR\n\n'
-          'Image 1-এর Settings পড়তে ব্যর্থ হয়েছে।\n\n'
-          'ERROR DETAILS:\n$e';
+      debugPrint('IMAGE 1 URL SUCCESS: $value');
+    } catch (e, stackTrace) {
+      _image1Url = null;
+      _image1Error = 'SUPABASE QUERY EXCEPTION';
 
       debugPrint('IMAGE 1 QUERY ERROR: $e');
+      debugPrint('$stackTrace');
+
+      _setDiagnostic(
+        'STEP 1 FAILED: SUPABASE QUERY EXCEPTION\n\n'
+        'Query চালানোর সময় Exception হয়েছে.\n\n'
+        'Error:\n$e',
+      );
     }
   }
 
-  // Image 2 ও Timing Settings পড়া হচ্ছে
+  // =========================================
+  // IMAGE 1: DIRECT HTTP DOWNLOAD DIAGNOSTIC
+  // =========================================
+
+  Future<void> _downloadImage1() async {
+    final url = _image1Url;
+
+    if (url == null || url.isEmpty) {
+      _image1Error = 'URL MISSING';
+
+      _setDiagnostic(
+        'STEP 3 FAILED: URL MISSING\n\n'
+        'Download শুরু করা সম্ভব হয়নি.',
+      );
+
+      return;
+    }
+
+    HttpClient? client;
+
+    try {
+      _setDiagnostic(
+        'STEP 3: HTTP REQUEST STARTED\n\n'
+        'Request পাঠানো হচ্ছে...\n\n'
+        'URL:\n$url',
+      );
+
+      debugPrint('IMAGE 1 HTTP REQUEST: $url');
+
+      client = HttpClient();
+
+      client.connectionTimeout =
+          const Duration(seconds: 20);
+
+      final request = await client.getUrl(Uri.parse(url));
+
+      request.headers.set(
+        HttpHeaders.acceptHeader,
+        'image/*',
+      );
+
+      final response = await request.close().timeout(
+        const Duration(seconds: 30),
+      );
+
+      final statusCode = response.statusCode;
+
+      final contentType =
+          response.headers.contentType?.toString() ??
+              'Unknown';
+
+      debugPrint('IMAGE 1 HTTP STATUS: $statusCode');
+      debugPrint('IMAGE 1 CONTENT TYPE: $contentType');
+
+      _setDiagnostic(
+        'STEP 3: HTTP RESPONSE RECEIVED\n\n'
+        'HTTP Status: $statusCode\n\n'
+        'Content Type:\n$contentType\n\n'
+        'Downloading image bytes...',
+      );
+
+      if (statusCode < 200 || statusCode >= 300) {
+        _image1Error = 'HTTP ERROR $statusCode';
+
+        _setDiagnostic(
+          'STEP 3 FAILED: HTTP ERROR\n\n'
+          'HTTP Status:\n$statusCode\n\n'
+          'Content Type:\n$contentType\n\n'
+          'Server থেকে সফল response পাওয়া যায়নি.',
+        );
+
+        await response.drain<void>();
+
+        return;
+      }
+
+      final bytes = await response.fold<List<int>>(
+        <int>[],
+        (previous, chunk) => previous..addAll(chunk),
+      );
+
+      final imageBytes = Uint8List.fromList(bytes);
+
+      debugPrint(
+        'IMAGE 1 BYTE COUNT: ${imageBytes.length}',
+      );
+
+      if (imageBytes.isEmpty) {
+        _image1Error = 'EMPTY IMAGE RESPONSE';
+
+        _setDiagnostic(
+          'STEP 4 FAILED: EMPTY RESPONSE\n\n'
+          'HTTP request সফল হয়েছে.\n'
+          'কিন্তু কোনো image bytes পাওয়া যায়নি.',
+        );
+
+        return;
+      }
+
+      if (!mounted) return;
+
+      _image1Bytes = imageBytes;
+      _image1Error = null;
+
+      _setDiagnostic(
+        'STEP 4 SUCCESS: IMAGE DOWNLOADED\n\n'
+        'HTTP Status: $statusCode\n\n'
+        'Content Type:\n$contentType\n\n'
+        'Bytes Received:\n${imageBytes.length}\n\n'
+        'Image bytes পাওয়া গেছে.\n'
+        'এখন Flutter image decoder পরীক্ষা করবে.',
+      );
+
+      debugPrint('IMAGE 1 DOWNLOAD SUCCESS');
+    } catch (e, stackTrace) {
+      _image1Bytes = null;
+      _image1Error = 'HTTP DOWNLOAD EXCEPTION';
+
+      debugPrint('IMAGE 1 HTTP ERROR: $e');
+      debugPrint('$stackTrace');
+
+      _setDiagnostic(
+        'STEP 3 FAILED: HTTP DOWNLOAD EXCEPTION\n\n'
+        'URL পাওয়া গেছে.\n'
+        'কিন্তু HTTP request অথবা download '
+        'সম্পন্ন হয়নি.\n\n'
+        'Error:\n$e',
+      );
+    } finally {
+      client?.close(force: true);
+    }
+  }
+
+  // =========================================
+  // IMAGE 1 DIAGNOSTIC STATE
+  // =========================================
+
+  void _setDiagnostic(String message) {
+    _image1Diagnostic = message;
+
+    debugPrint('IMAGE 1 DIAGNOSTIC:\n$message');
+
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  // =========================================
+  // IMAGE 2 AND TIMING SETTINGS
+  // =========================================
+
   Future<void> _loadOtherSettings() async {
     try {
       final response = await Supabase.instance.client
@@ -174,7 +431,9 @@ class _StartupScreenState extends State<StartupScreen>
 
         if (key == 'loading_image_2_url') {
           _image2Url =
-              (value != null && value.isNotEmpty) ? value : null;
+              (value != null && value.isNotEmpty)
+                  ? value
+                  : null;
         } else if (key == 'loading_blur_seconds') {
           _blurSeconds = _parseSeconds(value, 2);
         } else if (key == 'loading_clear_seconds') {
@@ -192,7 +451,12 @@ class _StartupScreenState extends State<StartupScreen>
 
   Future<void> _loadSettings() async {
     await _loadImage1Setting();
+
     await _loadOtherSettings();
+
+    if (_image1Url != null && _image1Error == null) {
+      await _downloadImage1();
+    }
 
     debugPrint('FINAL IMAGE 1 URL: $_image1Url');
     debugPrint('IMAGE 1 ERROR: $_image1Error');
@@ -208,6 +472,10 @@ class _StartupScreenState extends State<StartupScreen>
 
     return parsed;
   }
+
+  // =========================================
+  // STARTUP ANIMATION
+  // =========================================
 
   Future<void> _startSequence() async {
     if (_blurSeconds > 0) {
@@ -240,7 +508,8 @@ class _StartupScreenState extends State<StartupScreen>
       });
     } else {
       final interval = Duration(
-        milliseconds: (_progressSeconds * 1000 / 100).round(),
+        milliseconds:
+            (_progressSeconds * 1000 / 100).round(),
       );
 
       for (int value = 1; value <= 100; value++) {
@@ -267,57 +536,58 @@ class _StartupScreenState extends State<StartupScreen>
     });
   }
 
-  Widget _buildImage1() {
-    final url = _image1Url;
+  // =========================================
+  // IMAGE 1 DISPLAY
+  // =========================================
 
-    // Supabase থেকে URL না পাওয়া গেলে Error দেখাবে
+  Widget _buildImage1() {
     if (_image1Error != null) {
       return _diagnosticScreen(
-        title: 'IMAGE 1 SETTINGS ERROR',
-        message: _image1Error!,
+        title: 'IMAGE 1 DIAGNOSTIC FAILED',
+        message:
+            'Diagnostic status:\n\n'
+            '$_image1Diagnostic\n\n'
+            'Error:\n$_image1Error',
       );
     }
 
-    if (url == null || url.isEmpty) {
+    final bytes = _image1Bytes;
+
+    if (bytes == null || bytes.isEmpty) {
       return _diagnosticScreen(
-        title: 'IMAGE 1 URL NOT FOUND',
-        message: 'Image 1-এর URL পাওয়া যায়নি।',
+        title: 'IMAGE 1 NOT READY',
+        message: _image1Diagnostic,
+        showSpinner: true,
       );
     }
 
-    // URL পাওয়া গেলে সরাসরি Network Image দেখাবে
-    return Image.network(
-      url,
-      key: ValueKey('admin_image1_$url'),
+    return Image.memory(
+      bytes,
+      key: const ValueKey('admin_image1_bytes'),
       fit: BoxFit.contain,
       width: double.infinity,
       height: double.infinity,
       gaplessPlayback: false,
-      loadingBuilder: (context, child, loadingProgress) {
-        if (loadingProgress == null) {
-          return child;
-        }
-
-        return _diagnosticScreen(
-          title: 'IMAGE 1 LOADING',
-          message: 'Image 1 লোড হচ্ছে...\n\nURL:\n$url',
-          showSpinner: true,
-        );
-      },
       errorBuilder: (context, error, stackTrace) {
-        debugPrint('IMAGE 1 NETWORK ERROR: $error');
-        debugPrint('IMAGE 1 URL: $url');
+        debugPrint('IMAGE 1 DECODE ERROR: $error');
+        debugPrint('$stackTrace');
 
         return _diagnosticScreen(
-          title: 'IMAGE 1 NETWORK ERROR',
+          title: 'IMAGE 1 DECODING FAILED',
           message:
-              'Image 1 লোড করা যায়নি।\n\n'
-              'URL:\n$url\n\n'
-              'ERROR DETAILS:\n$error',
+              'STEP 5 FAILED: FLUTTER IMAGE DECODER\n\n'
+              'HTTP download সফল হয়েছে.\n\n'
+              'Bytes Received:\n${bytes.length}\n\n'
+              'কিন্তু Flutter ছবিটি decode করতে পারেনি.\n\n'
+              'Decoder Error:\n$error',
         );
       },
     );
   }
+
+  // =========================================
+  // DIAGNOSTIC DISPLAY
+  // =========================================
 
   Widget _diagnosticScreen({
     required String title,
@@ -334,11 +604,16 @@ class _StartupScreenState extends State<StartupScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.error_outline,
-                color: Color(0xFFFF5252),
+              Icon(
+                showSpinner
+                    ? Icons.sync
+                    : Icons.error_outline,
+                color: showSpinner
+                    ? const Color(0xFF27D66B)
+                    : const Color(0xFFFF5252),
                 size: 60,
               ),
+
               const SizedBox(height: 20),
 
               Text(
@@ -399,6 +674,10 @@ class _StartupScreenState extends State<StartupScreen>
     );
   }
 
+  // =========================================
+  // IMAGE 2
+  // =========================================
+
   Widget _buildImage2() {
     final url = _image2Url;
 
@@ -431,6 +710,10 @@ class _StartupScreenState extends State<StartupScreen>
     super.dispose();
   }
 
+  // =========================================
+  // MAIN BUILD
+  // =========================================
+
   @override
   Widget build(BuildContext context) {
     if (_finished) {
@@ -443,6 +726,10 @@ class _StartupScreenState extends State<StartupScreen>
 
     return _jaberTechScreen();
   }
+
+  // =========================================
+  // IMAGE 1 SPLASH
+  // =========================================
 
   Widget _jaberTechScreen() {
     return Scaffold(
@@ -470,6 +757,10 @@ class _StartupScreenState extends State<StartupScreen>
     );
   }
 
+  // =========================================
+  // LOADING SCREEN IMAGE 2
+  // =========================================
+
   Widget _loadingScreen() {
     return Scaffold(
       backgroundColor: Colors.black,
@@ -482,7 +773,12 @@ class _StartupScreenState extends State<StartupScreen>
             alignment: Alignment.bottomCenter,
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(24, 40, 24, 35),
+              padding: const EdgeInsets.fromLTRB(
+                24,
+                40,
+                24,
+                35,
+              ),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
@@ -518,14 +814,17 @@ class _StartupScreenState extends State<StartupScreen>
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 250),
+                          duration:
+                              const Duration(milliseconds: 250),
                           curve: Curves.easeOut,
-                          width: MediaQuery.of(context).size.width *
-                              (_progress / 100),
+                          width:
+                              MediaQuery.of(context).size.width *
+                                  (_progress / 100),
                           height: 12,
                           decoration: BoxDecoration(
                             color: const Color(0xFF27D66B),
-                            borderRadius: BorderRadius.circular(30),
+                            borderRadius:
+                                BorderRadius.circular(30),
                             boxShadow: const [
                               BoxShadow(
                                 color: Color(0xFF27D66B),
