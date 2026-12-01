@@ -140,7 +140,7 @@ class _NicknameScreenState extends State<NicknameScreen> {
                   enabled: !_loading,
                   decoration: InputDecoration(
                     labelText: 'আপনার Nickname',
-                    hintText: 'যেমন: Jaber King',
+                    hintText: 'আপনার নামটি এখানে দিন',
                     prefixIcon: const Icon(Icons.person),
                     filled: true,
                     fillColor: const Color(0xFF151D18),
