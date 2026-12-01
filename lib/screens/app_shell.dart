@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'home_screen.dart';
 import 'quiz_screen.dart';
@@ -92,8 +93,7 @@ class _AppShellState extends State<AppShell> {
       final nickname =
           profile?['display_name']?.toString().trim() ?? '';
 
-      final banned =
-          profile?['is_banned'] == true;
+      final banned = profile?['is_banned'] == true;
 
       final reason =
           profile?['ban_reason']?.toString() ?? '';
@@ -222,6 +222,8 @@ class _BanScreenState extends State<BanScreen> {
   String developerPhone = '';
   String whatsappLink = '';
 
+  String appName = 'JABER FOOTBALL QUIZ';
+
   @override
   void initState() {
     super.initState();
@@ -230,6 +232,17 @@ class _BanScreenState extends State<BanScreen> {
 
   Future<void> _loadDeveloperInfo() async {
     try {
+      // Build করা অ্যাপের প্রকৃত নাম সংগ্রহ
+      try {
+        final packageInfo = await PackageInfo.fromPlatform();
+
+        if (packageInfo.appName.trim().isNotEmpty) {
+          appName = packageInfo.appName.trim();
+        }
+      } catch (_) {
+        appName = 'JABER FOOTBALL QUIZ';
+      }
+
       final rows = await supabase
           .from('app_settings')
           .select('*');
@@ -375,12 +388,12 @@ class _BanScreenState extends State<BanScreen> {
 
                   const SizedBox(height: 15),
 
-                  const Text(
-                    'আপনি বর্তমানে JABER FOOTBALL QUIZ '
-                    'অ্যাপ ব্যবহার করতে পারবেন না। '
+                  Text(
+                    'আপনি বর্তমানে $appName অ্যাপ '
+                    'ব্যবহার করতে পারবেন না। '
                     'বিস্তারিত জানতে Developer-এর সাথে যোগাযোগ করুন।',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 15,
                       height: 1.6,
