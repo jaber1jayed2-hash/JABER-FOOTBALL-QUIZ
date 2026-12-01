@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,6 +10,8 @@ import 'live_screen.dart';
 import 'profile_screen.dart';
 import 'contact_developer_screen.dart';
 import 'nickname_screen.dart';
+import 'country_screen.dart';
+import 'profile_photo_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -26,8 +27,10 @@ class _AppShellState extends State<AppShell> {
 
   int index = 0;
   bool _checking = true;
-  bool _hasNickname = false;
   bool _isBanned = false;
+  bool _hasNickname = false;
+  bool _hasCountry = false;
+  bool _onboardingCompleted = false;
 
   String _banReason = '';
   String? _checkedUserId;
@@ -68,10 +71,13 @@ class _AppShellState extends State<AppShell> {
       setState(() {
         _checking = false;
         _hasNickname = false;
+        _hasCountry = false;
+        _onboardingCompleted = false;
         _isBanned = false;
         _banReason = '';
         _checkedUserId = null;
       });
+
       return;
     }
 
@@ -86,22 +92,31 @@ class _AppShellState extends State<AppShell> {
     try {
       final profile = await supabase
           .from('profiles')
-          .select('display_name, is_banned, ban_reason')
+          .select(
+              'display_name, country, is_banned, ban_reason, onboarding_completed')
           .eq('id', user.id)
           .maybeSingle();
 
       final nickname =
           profile?['display_name']?.toString().trim() ?? '';
 
+      final country =
+          profile?['country']?.toString().trim() ?? '';
+
       final banned = profile?['is_banned'] == true;
 
       final reason =
           profile?['ban_reason']?.toString() ?? '';
 
+      final completed =
+          profile?['onboarding_completed'] == true;
+
       if (!mounted) return;
 
       setState(() {
         _hasNickname = nickname.isNotEmpty;
+        _hasCountry = country.isNotEmpty;
+        _onboardingCompleted = completed;
         _isBanned = banned;
         _banReason = reason;
         _checkedUserId = user.id;
@@ -114,17 +129,57 @@ class _AppShellState extends State<AppShell> {
       setState(() {
         _checking = false;
         _hasNickname = false;
+        _hasCountry = false;
+        _onboardingCompleted = false;
         _isBanned = false;
         _checkedUserId = null;
       });
     }
   }
 
+  Future<void> _refreshProfile() async {
+    _checkedUserId = null;
+    await _checkProfile();
+  }
+
   void _nicknameSaved() {
-    setState(() {
-      _hasNickname = true;
-      index = 0;
-    });
+    _refreshProfile();
+  }
+
+  void _countrySaved() {
+    _refreshProfile();
+  }
+
+  Future<void> _photoSaved() async {
+    final user = supabase.auth.currentUser;
+
+    if (user == null) return;
+
+    try {
+      await supabase
+          .from('profiles')
+          .update({
+            'onboarding_completed': true,
+          })
+          .eq('id', user.id);
+
+      if (!mounted) return;
+
+      setState(() {
+        _onboardingCompleted = true;
+        index = 0;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'তথ্য সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।',
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -145,18 +200,37 @@ class _AppShellState extends State<AppShell> {
       return const LoginRequiredScreen();
     }
 
-    // ব্যান করা অ্যাকাউন্টের জন্য সম্পূর্ণ Ban Screen
+    // ব্যান করা অ্যাকাউন্ট
     if (_isBanned) {
       return BanScreen(reason: _banReason);
     }
 
-    // Nickname ছাড়া Home-এ প্রবেশ নিষিদ্ধ
+    // Onboarding সম্পন্ন হলে আর কোনো Onboarding Screen নয়
+    if (_onboardingCompleted) {
+      return _buildMainApp();
+    }
+
+    // ১. Nickname
     if (!_hasNickname) {
       return NicknameScreen(
         onSaved: _nicknameSaved,
       );
     }
 
+    // ২. Country
+    if (!_hasCountry) {
+      return CountryScreen(
+        onSaved: _countrySaved,
+      );
+    }
+
+    // ৩. Profile Photo অথবা Skip
+    return ProfilePhotoScreen(
+      onSaved: _photoSaved,
+    );
+  }
+
+  Widget _buildMainApp() {
     return Scaffold(
       body: IndexedStack(
         index: index,
@@ -232,7 +306,6 @@ class _BanScreenState extends State<BanScreen> {
 
   Future<void> _loadDeveloperInfo() async {
     try {
-      // Build করা অ্যাপের প্রকৃত নাম সংগ্রহ
       try {
         final packageInfo = await PackageInfo.fromPlatform();
 
