@@ -1,5 +1,8 @@
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'quiz_history_screen.dart';
@@ -13,14 +16,73 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   final supabase = Supabase.instance.client;
+  final ImagePicker picker = ImagePicker();
 
-  static const int xpPerLevel = 100;
   static const Color green = Color(0xFF27D66B);
+  static const Color background = Color(0xFF090D0B);
   static const Color cardColor = Color(0xFF151D18);
 
   int _toInt(dynamic value, {int fallback = 0}) {
     if (value is num) return value.toInt();
     return int.tryParse(value?.toString() ?? '') ?? fallback;
+  }
+
+  // Rank System
+  static const List<Map<String, dynamic>> ranks = [
+    {'name': 'BRONZE I', 'xp': 0},
+    {'name': 'BRONZE II', 'xp': 200},
+    {'name': 'BRONZE III', 'xp': 350},
+    {'name': 'SILVER I', 'xp': 600},
+    {'name': 'SILVER II', 'xp': 900},
+    {'name': 'SILVER III', 'xp': 1300},
+    {'name': 'GOLD I', 'xp': 1800},
+    {'name': 'GOLD II', 'xp': 2400},
+    {'name': 'GOLD III', 'xp': 3100},
+    {'name': 'PLATINUM I', 'xp': 4100},
+    {'name': 'PLATINUM II', 'xp': 5300},
+    {'name': 'PLATINUM III', 'xp': 6600},
+    {'name': 'DIAMOND I', 'xp': 8100},
+    {'name': 'DIAMOND II', 'xp': 10100},
+    {'name': 'DIAMOND III', 'xp': 12600},
+    {'name': 'HEROIC I', 'xp': 15100},
+    {'name': 'HEROIC II', 'xp': 18100},
+    {'name': 'HEROIC III', 'xp': 22100},
+    {'name': 'MASTER I', 'xp': 27100},
+    {'name': 'MASTER II', 'xp': 33100},
+    {'name': 'MASTER III', 'xp': 40100},
+    {'name': 'GRANDMASTER', 'xp': 50100},
+  ];
+
+  Map<String, dynamic> _getRank(int xp) {
+    int index = 0;
+
+    for (int i = 0; i < ranks.length; i++) {
+      if (xp >= ranks[i]['xp']) {
+        index = i;
+      } else {
+        break;
+      }
+    }
+
+    final current = ranks[index];
+    final next = index + 1 < ranks.length ? ranks[index + 1] : null;
+
+    final currentXp = current['xp'] as int;
+    final nextXp = next != null ? next['xp'] as int : currentXp;
+
+    double progress = next == null
+        ? 1.0
+        : (xp - currentXp) / (nextXp - currentXp);
+
+    progress = progress.clamp(0.0, 1.0);
+
+    return {
+      'name': current['name'],
+      'next': next?['name'],
+      'currentXp': currentXp,
+      'nextXp': nextXp,
+      'progress': progress,
+    };
   }
 
   Future<Map<String, dynamic>?> _loadProfile() async {
@@ -37,19 +99,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     final attempts = await supabase
         .from('quiz_attempts')
-        .select('correct_count')
+        .select('correct_count,wrong_count')
         .eq('user_id', user.id);
 
-    int correctAnswers = 0;
+    int correct = 0;
+    int wrong = 0;
 
     for (final attempt in attempts) {
-      correctAnswers += _toInt(attempt['correct_count']);
+      correct += _toInt(attempt['correct_count']);
+      wrong += _toInt(attempt['wrong_count']);
     }
 
     final result = Map<String, dynamic>.from(profile);
 
     result['played_quizzes'] = attempts.length;
-    result['correct_answers'] = correctAnswers;
+    result['correct_answers'] = correct;
+    result['wrong_answers'] = wrong;
 
     return result;
   }
@@ -58,9 +123,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = supabase.auth.currentUser;
     if (user == null) return;
 
-    final controller = TextEditingController(
-      text: currentNickname,
-    );
+    final controller = TextEditingController(text: currentNickname);
 
     final newNickname = await showDialog<String>(
       context: context,
@@ -75,34 +138,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 'নিকনেম পরিবর্তন করুন',
                 style: TextStyle(color: Colors.white),
               ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: controller,
-                    autofocus: true,
-                    maxLength: 20,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      labelText: 'নতুন নিকনেম',
-                      hintText: '২–২০ অক্ষর',
-                      errorText: dialogError,
-                      counterStyle: const TextStyle(
-                        color: Colors.white54,
-                      ),
-                      prefixIcon: const Icon(
-                        Icons.person_outline,
-                        color: green,
-                      ),
-                    ),
-                  ),
-                ],
+              content: TextField(
+                controller: controller,
+                autofocus: true,
+                maxLength: 20,
+                style: const TextStyle(color: Colors.white),
+                decoration: InputDecoration(
+                  labelText: 'নতুন নিকনেম',
+                  hintText: '২–২০ অক্ষর',
+                  errorText: dialogError,
+                ),
               ),
               actions: [
                 TextButton(
-                  onPressed: () {
-                    Navigator.pop(dialogContext);
-                  },
+                  onPressed: () => Navigator.pop(dialogContext),
                   child: const Text('বাতিল'),
                 ),
                 FilledButton(
@@ -116,8 +165,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     if (nickname.length < 2 ||
                         nickname.length > 20) {
                       setDialogState(() {
-                        dialogError =
-                            'নিকনেম ২–২০ অক্ষরের হতে হবে।';
+                        dialogError = 'নিকনেম ২–২০ অক্ষরের হতে হবে।';
                       });
                       return;
                     }
@@ -137,12 +185,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (!mounted || newNickname == null) return;
 
-    if (newNickname == currentNickname) {
-      return;
-    }
+    if (newNickname == currentNickname) return;
 
     try {
-      // একই নিকনেম অন্য কেউ ব্যবহার করছে কি না পরীক্ষা
       final existing = await supabase
           .from('profiles')
           .select('id')
@@ -154,65 +199,88 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (!mounted) return;
 
       if (existing != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('এই নিকনেমটি অন্য একজন ব্যবহার করছেন।'),
-          ),
-        );
+        _showMessage('এই নিকনেমটি অন্য একজন ব্যবহার করছেন।');
         return;
       }
 
       await supabase
           .from('profiles')
-          .update({
-            'display_name': newNickname,
-          })
+          .update({'display_name': newNickname})
           .eq('id', user.id);
 
       if (!mounted) return;
 
       setState(() {});
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('নিকনেম সফলভাবে পরিবর্তন হয়েছে।'),
-          backgroundColor: green,
-        ),
-      );
+      _showMessage('নিকনেম সফলভাবে পরিবর্তন হয়েছে।');
     } on PostgrestException catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            e.code == '23505'
-                ? 'এই নিকনেমটি ইতিমধ্যে ব্যবহৃত হয়েছে।'
-                : 'নিকনেম পরিবর্তন করা যায়নি: ${e.message}',
-          ),
-        ),
+      _showMessage(
+        e.code == '23505'
+            ? 'এই নিকনেমটি ইতিমধ্যে ব্যবহৃত হয়েছে।'
+            : 'নিকনেম পরিবর্তন করা যায়নি।',
       );
-    } catch (e) {
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('নিকনেম পরিবর্তনে সমস্যা হয়েছে।');
+    }
+  }
+
+  // Profile Photo Upload
+  Future<void> _changePhoto() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+
+    try {
+      final file = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 85,
+      );
+
+      if (file == null) return;
+
+      final Uint8List bytes = await file.readAsBytes();
+
+      final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
+
+      await supabase.storage
+          .from('profile-photos')
+          .uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(
+              contentType: 'image/jpeg',
+              upsert: true,
+            ),
+          );
+
+      final url = supabase.storage
+          .from('profile-photos')
+          .getPublicUrl(path);
+
+      await supabase
+          .from('profiles')
+          .update({'avatar_url': url})
+          .eq('id', user.id);
+
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('নিকনেম পরিবর্তনে সমস্যা হয়েছে। আবার চেষ্টা করুন।'),
-        ),
-      );
+      setState(() {});
+
+      _showMessage('প্রোফাইল ছবি পরিবর্তন হয়েছে।');
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('ছবি আপলোড করা যায়নি। আবার চেষ্টা করুন।');
     }
   }
 
   Future<void> _logout() async {
     try {
       await supabase.auth.signOut();
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('লগআউট করতে সমস্যা হয়েছে।'),
-        ),
-      );
+      _showMessage('লগআউট করতে সমস্যা হয়েছে।');
     }
   }
 
@@ -220,127 +288,415 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => const QuizHistoryScreen(),
+        builder: (_) => const QuizHistoryScreen(),
       ),
     );
   }
 
-  Widget _buildProgressCard(int xp, int level) {
-    final safeXp = xp < 0 ? 0 : xp;
-    final currentLevelXp = safeXp % xpPerLevel;
-    final remainingXp = xpPerLevel - currentLevelXp;
-    final progress = currentLevelXp / xpPerLevel;
-
-    return Card(
-      color: cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: Colors.white10),
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: green,
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    );
+  }
+
+  Widget _card({required Widget child}) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _statCard({
+    required IconData icon,
+    required String title,
+    required String value,
+    Color valueColor = green,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: green, size: 28),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: TextStyle(
+              color: valueColor,
+              fontSize: 25,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRankCard(int xp) {
+    final rank = _getRank(xp);
+
+    final currentXp = rank['currentXp'] as int;
+    final nextXp = rank['nextXp'] as int;
+    final progress = rank['progress'] as double;
+    final nextName = rank['next'];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: const Color(0xFF15221A),
+        borderRadius: BorderRadius.circular(25),
+        border: Border.all(color: green, width: 1.3),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 110,
+                height: 120,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF25372C),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.shield_outlined,
+                    color: green,
+                    size: 60,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'YOUR CURRENT RANK',
+                      style: TextStyle(
+                        color: Colors.white60,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      rank['name'].toString(),
+                      style: const TextStyle(
+                        color: green,
+                        fontSize: 23,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '$xp XP',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Rank Emblem',
+                      style: TextStyle(color: Colors.white60),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          const Divider(color: Colors.white12),
+          const SizedBox(height: 20),
+          if (nextName != null) ...[
             Row(
               children: [
-                const Icon(
-                  Icons.military_tech,
-                  color: green,
-                  size: 30,
-                ),
-                const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Level Progress',
-                    style: TextStyle(
-                      fontSize: 18,
+                    'Next Rank: $nextName',
+                    style: const TextStyle(
+                      color: green,
+                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
                 Text(
-                  'Level $level',
-                  style: const TextStyle(
-                    color: green,
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  '$xp / $nextXp XP',
+                  style: const TextStyle(color: Colors.white),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '$currentLevelXp / $xpPerLevel XP',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: green,
-                  ),
-                ),
-                Text(
-                  '${(progress * 100).toInt()}%',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 15),
             ClipRRect(
               borderRadius: BorderRadius.circular(20),
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 12,
                 backgroundColor: Colors.white12,
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  green,
-                ),
+                valueColor: const AlwaysStoppedAnimation<Color>(green),
               ),
             ),
             const SizedBox(height: 14),
             Text(
-              'পরবর্তী Level ${level + 1} এ যেতে আরও $remainingXp XP প্রয়োজন।',
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 13,
+              '${(progress * 100).toInt()}% সম্পন্ন',
+              style: const TextStyle(color: Colors.white60),
+            ),
+          ] else ...[
+            const Text(
+              'আপনি সর্বোচ্চ Rank অর্জন করেছেন!',
+              style: TextStyle(
+                color: green,
+                fontWeight: FontWeight.bold,
               ),
             ),
           ],
-        ),
+          const SizedBox(height: 14),
+          const Text(
+            'Rank progression will be based on total XP.',
+            style: TextStyle(color: Colors.white60),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildStatCard({
-    required IconData icon,
-    required String title,
-    required String value,
-  }) {
-    return Card(
-      color: cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: Colors.white10),
+  Widget _buildHistoryPreview() {
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.bar_chart, color: green, size: 26),
+              SizedBox(width: 10),
+              Text(
+                'Quiz History',
+                style: TextStyle(
+                  color: green,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Detailed performance of every completed quiz',
+            style: TextStyle(color: Colors.white60),
+          ),
+          const SizedBox(height: 20),
+          const Divider(color: Colors.white12),
+          const SizedBox(height: 10),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.history, color: green),
+            title: const Text(
+              'সম্পূর্ণ কুইজ হিস্টোরি',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+            subtitle: const Text(
+              'আগের সব কুইজের ফলাফল দেখুন',
+              style: TextStyle(color: Colors.white60),
+            ),
+            trailing: const Icon(
+              Icons.arrow_forward_ios,
+              color: green,
+              size: 17,
+            ),
+            onTap: _openQuizHistory,
+          ),
+          const SizedBox(height: 10),
+          InkWell(
+            onTap: _openQuizHistory,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'View All Quiz History →',
+                style: TextStyle(
+                  color: green,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 17,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
-      child: ListTile(
-        leading: Icon(
-          icon,
-          color: green,
-          size: 27,
-        ),
-        title: Text(title),
-        trailing: Text(
-          value,
-          style: const TextStyle(
-            fontSize: 16,
+    );
+  }
+
+  Widget _buildBadges() {
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.military_tech, color: green, size: 26),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Badges & Achievements',
+                  style: TextStyle(
+                    color: green,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Unlocked badges • Locked badges • Streaks',
+            style: TextStyle(color: Colors.white60),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              _badgeItem(Icons.emoji_events, 'First Win', Colors.amber),
+              _badgeItem(Icons.local_fire_department, '7 Day Streak',
+                  Colors.orange),
+              _badgeItem(Icons.star, 'Quiz Master', green),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Badge system পরবর্তীতে Admin-managed হবে।',
+            style: TextStyle(
+              color: Colors.white38,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _badgeItem(IconData icon, String title, Color color) {
+    return Expanded(
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 38),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPerformance(int correct, int wrong) {
+    final total = correct + wrong;
+    final accuracy = total == 0 ? 0.0 : correct / total;
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.analytics_outlined, color: green, size: 26),
+              SizedBox(width: 10),
+              Text(
+                'Performance Overview',
+                style: TextStyle(
+                  color: green,
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Accuracy',
+                style: TextStyle(color: Colors.white70),
+              ),
+              Text(
+                '${(accuracy * 100).toStringAsFixed(1)}%',
+                style: const TextStyle(
+                  color: green,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: accuracy,
+              minHeight: 12,
+              backgroundColor: Colors.white12,
+              valueColor: const AlwaysStoppedAnimation<Color>(green),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: _miniStat('Correct', correct, green),
+              ),
+              Expanded(
+                child: _miniStat('Wrong', wrong, Colors.redAccent),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniStat(String title, int value, Color color) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: const TextStyle(color: Colors.white60)),
+        const SizedBox(height: 8),
+        Text(
+          '$value',
+          style: TextStyle(
+            color: color,
+            fontSize: 23,
             fontWeight: FontWeight.bold,
-            color: green,
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -349,9 +705,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = supabase.auth.currentUser;
 
     if (user == null) {
-      return const Center(
-        child: Text('লগইন প্রয়োজন।'),
-      );
+      return const Center(child: Text('লগইন প্রয়োজন।'));
     }
 
     return SafeArea(
@@ -360,32 +714,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
-              child: CircularProgressIndicator(
-                color: green,
-              ),
+              child: CircularProgressIndicator(color: green),
             );
           }
 
           if (snapshot.hasError || snapshot.data == null) {
             return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Profile লোড করা যায়নি।',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: () {
-                        setState(() {});
-                      },
-                      child: const Text('আবার চেষ্টা করুন'),
-                    ),
-                  ],
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Profile লোড করা যায়নি।'),
+                  const SizedBox(height: 15),
+                  ElevatedButton(
+                    onPressed: () => setState(() {}),
+                    child: const Text('আবার চেষ্টা করুন'),
+                  ),
+                ],
               ),
             );
           }
@@ -395,200 +739,248 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final nickname =
               profile['display_name']?.toString() ?? 'Player';
 
+          final country =
+              profile['country']?.toString() ?? 'Unknown';
+
           final xp = _toInt(profile['xp']);
-          final level = _toInt(
-            profile['level'],
-            fallback: 1,
-          );
           final points = _toInt(profile['total_points']);
+          final played = _toInt(profile['played_quizzes']);
+          final correct = _toInt(profile['correct_answers']);
+          final wrong = _toInt(profile['wrong_answers']);
 
-          final playedQuizzes =
-              _toInt(profile['played_quizzes']);
+          final avatarUrl = profile['avatar_url']?.toString();
 
-          final correctAnswers =
-              _toInt(profile['correct_answers']);
-
-          final avatarUrl =
-              profile['avatar_url']?.toString();
+          final playerId = user.id.substring(0, 8).toUpperCase();
 
           return ListView(
             padding: const EdgeInsets.all(18),
             children: [
-              const Text(
-                'আমার প্রোফাইল',
-                style: TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'MY PROFILE',
+                      style: TextStyle(
+                        color: green,
+                        fontSize: 27,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => _changeNickname(nickname),
+                    icon: const Icon(
+                      Icons.settings,
+                      color: green,
+                      size: 28,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
+              // Profile Header
+              _card(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Stack(
+                          children: [
+                            CircleAvatar(
+                              radius: 58,
+                              backgroundColor: const Color(0xFF25372C),
+                              backgroundImage:
+                                  avatarUrl != null && avatarUrl.isNotEmpty
+                                      ? NetworkImage(avatarUrl)
+                                      : null,
+                              child: avatarUrl == null ||
+                                      avatarUrl.isEmpty
+                                  ? const Icon(
+                                      Icons.person_outline,
+                                      color: green,
+                                      size: 65,
+                                    )
+                                  : null,
+                            ),
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: Container(
+                                decoration: const BoxDecoration(
+                                  color: green,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: IconButton(
+                                  icon: const Icon(
+                                    Icons.camera_alt,
+                                    color: Colors.black,
+                                    size: 19,
+                                  ),
+                                  onPressed: _changePhoto,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(width: 18),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                nickname,
+                                style: const TextStyle(
+                                  fontSize: 23,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                '🌍 $country',
+                                style: const TextStyle(
+                                  color: green,
+                                  fontSize: 17,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Player ID: $playerId',
+                                style: const TextStyle(
+                                  color: Colors.white60,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              InkWell(
+                                onTap: _changePhoto,
+                                child: const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.camera_alt_outlined,
+                                      color: green,
+                                      size: 20,
+                                    ),
+                                    SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        'Profile Photo',
+                                        style: TextStyle(
+                                          color: green,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 25),
-              Center(
-                child: CircleAvatar(
-                  radius: 48,
-                  backgroundColor: const Color(0xFF245D39),
-                  backgroundImage:
-                      avatarUrl != null && avatarUrl.isNotEmpty
-                          ? NetworkImage(avatarUrl)
-                          : null,
-                  child: avatarUrl == null || avatarUrl.isEmpty
-                      ? const Icon(
-                          Icons.person,
-                          size: 50,
-                          color: Colors.white,
-                        )
-                      : null,
-                ),
-              ),
-              const SizedBox(height: 15),
-              Center(
+
+              // Rank Card
+              _buildRankCard(xp),
+
+              // Statistics
+              const Padding(
+                padding: EdgeInsets.only(bottom: 15),
                 child: Text(
-                  nickname,
-                  style: const TextStyle(
+                  'Player Statistics',
+                  style: TextStyle(
                     fontSize: 21,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
 
-              Center(
-                child: TextButton.icon(
-                  onPressed: () => _changeNickname(nickname),
-                  icon: const Icon(
-                    Icons.edit,
-                    size: 17,
-                    color: green,
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 1.35,
+                children: [
+                  _statCard(
+                    icon: Icons.flash_on,
+                    title: 'Total XP',
+                    value: '$xp',
                   ),
-                  label: const Text(
-                    'নিকনেম পরিবর্তন করুন',
-                    style: TextStyle(
-                      color: green,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  _statCard(
+                    icon: Icons.monetization_on_outlined,
+                    title: 'Total Points',
+                    value: '$points',
                   ),
-                ),
+                  _statCard(
+                    icon: Icons.emoji_events,
+                    title: 'Quizzes Played',
+                    value: '$played',
+                  ),
+                  _statCard(
+                    icon: Icons.check_circle_outline,
+                    title: 'Correct Answers',
+                    value: '$correct',
+                  ),
+                ],
               ),
 
-              const SizedBox(height: 6),
-              const Center(
-                child: Text(
-                  'Football Quiz Player',
-                  style: TextStyle(
-                    color: Colors.white60,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 25),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: _logout,
-                  icon: const Icon(Icons.logout),
-                  label: const Text('লগআউট'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: Colors.redAccent,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 25),
-              const Text(
-                'Player Statistics',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              _buildProgressCard(xp, level),
-              const SizedBox(height: 10),
-              _buildStatCard(
-                icon: Icons.star,
-                title: 'Total XP',
-                value: '$xp',
-              ),
-              _buildStatCard(
-                icon: Icons.military_tech,
-                title: 'Current Level',
-                value: '$level',
-              ),
-              _buildStatCard(
-                icon: Icons.emoji_events,
-                title: 'Total Points',
-                value: '$points',
-              ),
-              _buildStatCard(
-                icon: Icons.quiz,
-                title: 'Played Quizzes',
-                value: '$playedQuizzes',
-              ),
-              _buildStatCard(
-                icon: Icons.check_circle,
-                title: 'Correct Answers',
-                value: '$correctAnswers',
-              ),
-              const SizedBox(height: 25),
-              const Text(
-                'Quiz Activities',
-                style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Card(
-                color: cardColor,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(
-                    color: Colors.white10,
-                  ),
-                ),
+              const SizedBox(height: 22),
+
+              // Quiz History
+              _buildHistoryPreview(),
+
+              // Badges
+              _buildBadges(),
+
+              // Performance
+              _buildPerformance(correct, wrong),
+
+              // Nickname
+              _card(
                 child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 9,
-                  ),
-                  leading: Container(
-                    padding: const EdgeInsets.all(11),
-                    decoration: BoxDecoration(
-                      color: green.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.history,
-                      color: green,
-                    ),
-                  ),
-                  title: const Text(
-                    'কুইজের ইতিহাস',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  subtitle: const Text(
-                    'আগের সব কুইজের ফলাফল দেখুন',
-                    style: TextStyle(
-                      color: Colors.white60,
-                      fontSize: 12,
-                    ),
-                  ),
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.edit, color: green),
+                  title: const Text('নিকনেম পরিবর্তন করুন'),
                   trailing: const Icon(
                     Icons.arrow_forward_ios,
-                    size: 17,
                     color: green,
+                    size: 17,
                   ),
-                  onTap: _openQuizHistory,
+                  onTap: () => _changeNickname(nickname),
                 ),
               ),
-              const SizedBox(height: 15),
+
+              // Refresh
               OutlinedButton.icon(
-                onPressed: () {
-                  setState(() {});
-                },
-                icon: const Icon(Icons.refresh),
-                label: const Text('পরিসংখ্যান রিফ্রেশ করুন'),
+                onPressed: () => setState(() {}),
+                icon: const Icon(Icons.refresh, color: green),
+                label: const Text(
+                  'পরিসংখ্যান রিফ্রেশ করুন',
+                  style: TextStyle(color: green),
+                ),
               ),
-              const SizedBox(height: 20),
+
+              const SizedBox(height: 15),
+
+              // Logout
+              FilledButton.icon(
+                onPressed: _logout,
+                icon: const Icon(Icons.logout),
+                label: const Text('লগআউট'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.redAccent,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.all(15),
+                ),
+              ),
+
+              const SizedBox(height: 30),
             ],
           );
         },
@@ -685,7 +1077,7 @@ class _AuthDialogState extends State<AuthDialog> {
         errorMessage = e.message;
         isLoading = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
 
       setState(() {
@@ -762,9 +1154,7 @@ class _AuthDialogState extends State<AuthDialog> {
                 isRegister
                     ? 'আগে থেকেই অ্যাকাউন্ট আছে? Login'
                     : 'নতুন অ্যাকাউন্ট তৈরি করুন',
-                style: const TextStyle(
-                  color: Color(0xFF27D66B),
-                ),
+                style: const TextStyle(color: green),
               ),
             ),
           ],
@@ -780,7 +1170,7 @@ class _AuthDialogState extends State<AuthDialog> {
         FilledButton(
           onPressed: isLoading ? null : _submit,
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF27D66B),
+            backgroundColor: green,
             foregroundColor: Colors.black,
           ),
           child: isLoading
