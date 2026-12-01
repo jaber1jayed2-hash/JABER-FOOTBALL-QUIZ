@@ -1,4 +1,3 @@
-
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -27,7 +26,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return int.tryParse(value?.toString() ?? '') ?? fallback;
   }
 
-  // Rank System
   static const List<Map<String, dynamic>> ranks = [
     {'name': 'BRONZE I', 'xp': 0},
     {'name': 'BRONZE II', 'xp': 200},
@@ -74,7 +72,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ? 1.0
         : (xp - currentXp) / (nextXp - currentXp);
 
-    progress = progress.clamp(0.0, 1.0);
+    progress = progress.clamp(0.0, 1.0).toDouble();
 
     return {
       'name': current['name'],
@@ -227,7 +225,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  // Profile Photo Upload
   Future<void> _changePhoto() async {
     final user = supabase.auth.currentUser;
     if (user == null) return;
@@ -242,7 +239,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       final Uint8List bytes = await file.readAsBytes();
 
-      final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final path =
+          '${user.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
 
       await supabase.storage
           .from('profile-photos')
@@ -580,8 +578,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Row(
             children: [
               _badgeItem(Icons.emoji_events, 'First Win', Colors.amber),
-              _badgeItem(Icons.local_fire_department, '7 Day Streak',
-                  Colors.orange),
+              _badgeItem(
+                Icons.local_fire_department,
+                '7 Day Streak',
+                Colors.orange,
+              ),
               _badgeItem(Icons.star, 'Quiz Master', green),
             ],
           ),
@@ -1001,6 +1002,9 @@ class AuthDialog extends StatefulWidget {
 class _AuthDialogState extends State<AuthDialog> {
   final supabase = Supabase.instance.client;
 
+  // FIX: green এখন AuthDialog State-এর ভিতরেও আছে
+  static const Color green = Color(0xFF27D66B);
+
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
@@ -1150,11 +1154,9 @@ class _AuthDialogState extends State<AuthDialog> {
                         errorMessage = null;
                       });
                     },
-              child: Text(
-                isRegister
-                    ? 'আগে থেকেই অ্যাকাউন্ট আছে? Login'
-                    : 'নতুন অ্যাকাউন্ট তৈরি করুন',
-                style: const TextStyle(color: green),
+              child: const Text(
+                'নতুন অ্যাকাউন্ট তৈরি করুন / Login',
+                style: TextStyle(color: green),
               ),
             ),
           ],
