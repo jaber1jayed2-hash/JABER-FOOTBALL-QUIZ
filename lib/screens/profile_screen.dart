@@ -1,4 +1,3 @@
-
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -109,77 +108,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
       wrong += _toInt(attempt['wrong_count']);
     }
 
-    // শুধুমাত্র সক্রিয় উপহার পাওয়া ব্যাজ
-    final userBadges = await supabase
-        .from('user_badges')
-        .select(
-          'id,gifted_at,badges(id,name,description,category,rarity,image_url)',
-        )
-        .eq('user_id', user.id)
-        .isFilter('revoked_at', null)
-        .order('gifted_at', ascending: false);
-
-    // Admin-এর Rank Image
-    // quiz_ranks টেবিলের সব কলাম নিয়ে Rank-এর নাম মিলিয়ে ছবি খোঁজা হবে।
-    List<dynamic> rankRows = [];
-
-    try {
-      rankRows = await supabase
-          .from('quiz_ranks')
-          .select('*');
-    } catch (_) {
-      rankRows = [];
-    }
-
     final result = Map<String, dynamic>.from(profile);
 
     result['played_quizzes'] = attempts.length;
     result['correct_answers'] = correct;
     result['wrong_answers'] = wrong;
-    result['user_badges'] = userBadges;
-    result['rank_rows'] = rankRows;
 
-    return result;
-  }
+    // Admin panel-এর quiz_ranks টেবিল থেকে বর্তমান XP অনুযায়ী Rank image আনা।
+    // টেবিল/নেটওয়ার্কে সমস্যা হলে Profile-এর বাকি তথ্য স্বাভাবিকভাবে দেখাবে।
+    try {
+      final currentXp = _toInt(profile['xp']);
+      final rankRow = await supabase
+          .from('quiz_ranks')
+          .select('rank_name,min_xp,image_url')
+          .lte('min_xp', currentXp)
+          .order('min_xp', ascending: false)
+          .limit(1)
+          .maybeSingle();
 
-  String? _getRankImage(
-    List<dynamic> rankRows,
-    String rankName,
-  ) {
-    for (final item in rankRows) {
-      if (item is! Map) continue;
-
-      final row = Map<String, dynamic>.from(item);
-
-      final possibleNames = [
-        row['name'],
-        row['rank_name'],
-        row['title'],
-        row['rank'],
-      ];
-
-      final matches = possibleNames.any(
-        (value) =>
-            value != null &&
-            value.toString().trim().toUpperCase() ==
-                rankName.trim().toUpperCase(),
-      );
-
-      if (matches) {
-        final image = row['image_url'] ??
-            row['image'] ??
-            row['rank_image'] ??
-            row['image_path'];
-
-        final url = image?.toString().trim();
-
-        if (url != null && url.isNotEmpty) {
-          return url;
-        }
-      }
+      result['rank_image_url'] = rankRow?['image_url']?.toString();
+    } catch (_) {
+      result['rank_image_url'] = null;
     }
 
-    return null;
+    return result;
   }
 
   Future<void> _changeNickname(String currentNickname) async {
@@ -247,6 +199,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     controller.dispose();
 
     if (!mounted || newNickname == null) return;
+
     if (newNickname == currentNickname) return;
 
     try {
@@ -331,9 +284,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       setState(() {});
 
       _showMessage('প্রোফাইল ছবি পরিবর্তন হয়েছে।');
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      _showMessage('ছবি আপলোড করা যায়নি: $e');
+      _showMessage('ছবি আপলোড করা যায়নি। আবার চেষ্টা করুন।');
     }
   }
 
@@ -416,16 +369,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildRankCard(int xp, List<dynamic> rankRows) {
+  Widget _buildRankCard(int xp, String? rankImageUrl) {
     final rank = _getRank(xp);
 
     final currentXp = rank['currentXp'] as int;
     final nextXp = rank['nextXp'] as int;
     final progress = rank['progress'] as double;
     final nextName = rank['next'];
-    final rankName = rank['name'].toString();
-
-    final rankImage = _getRankImage(rankRows, rankName);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -446,27 +396,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   color: const Color(0xFF25372C),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: rankImage != null
-                      ? Image.network(
-                          rankImage,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) =>
-                              const Center(
-                            child: Icon(
-                              Icons.shield_outlined,
-                              color: green,
-                              size: 60,
-                            ),
+                child: Center(
+                  child: rankImageUrl != null && rankImageUrl.isNotEmpty
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.network(
+                            rankImageUrl,
+                            width: 100,
+                            height: 110,
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) {
+                              return const Icon(
+                                Icons.shield_outlined,
+                                color: green,
+                                size: 60,
+                              );
+                            },
                           ),
                         )
-                      : const Center(
-                          child: Icon(
-                            Icons.shield_outlined,
-                            color: green,
-                            size: 60,
-                          ),
+                      : const Icon(
+                          Icons.shield_outlined,
+                          color: green,
+                          size: 60,
                         ),
                 ),
               ),
@@ -484,7 +435,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      rankName,
+                      rank['name'].toString(),
                       style: const TextStyle(
                         color: green,
                         fontSize: 23,
@@ -539,8 +490,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 value: progress,
                 minHeight: 12,
                 backgroundColor: Colors.white12,
-                valueColor:
-                    const AlwaysStoppedAnimation<Color>(green),
+                valueColor: const AlwaysStoppedAnimation<Color>(green),
               ),
             ),
             const SizedBox(height: 14),
@@ -632,7 +582,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildBadges(List<dynamic> userBadges) {
+  Widget _buildBadges() {
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -655,123 +605,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Unlocked badges • Admin gifted badges',
+            'Unlocked badges • Locked badges • Streaks',
             style: TextStyle(color: Colors.white60),
           ),
           const SizedBox(height: 20),
-
-          if (userBadges.isEmpty)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 22),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.workspace_premium_outlined,
-                      color: Colors.white38,
-                      size: 48,
-                    ),
-                    SizedBox(height: 12),
-                    Text(
-                      'আপনি এখন পর্যন্ত কোন ব্যাজ পাননি',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: 8),
-                    Text(
-                      'ব্যাজ পাওয়ার জন্য প্রতিদিন এই অ্যাপে কুইজ খেলুন',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white54,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
+          Row(
+            children: [
+              _badgeItem(Icons.emoji_events, 'First Win', Colors.amber),
+              _badgeItem(
+                Icons.local_fire_department,
+                '7 Day Streak',
+                Colors.orange,
               ),
-            )
-          else
-            Wrap(
-              spacing: 12,
-              runSpacing: 16,
-              children: userBadges.map<Widget>((item) {
-                if (item is! Map) {
-                  return const SizedBox.shrink();
-                }
-
-                final badge = item['badges'];
-
-                if (badge == null || badge is! Map) {
-                  return const SizedBox.shrink();
-                }
-
-                final name = badge['name']?.toString() ?? 'Badge';
-                final rarity =
-                    badge['rarity']?.toString() ?? 'Common';
-                final imageUrl =
-                    badge['image_url']?.toString() ?? '';
-
-                return SizedBox(
-                  width: 90,
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 76,
-                        height: 76,
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF25372C),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: green.withOpacity(0.4)),
-                        ),
-                        child: imageUrl.isNotEmpty
-                            ? Image.network(
-                                imageUrl,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
-                                    const Icon(
-                                  Icons.military_tech,
-                                  color: green,
-                                  size: 38,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.military_tech,
-                                color: green,
-                                size: 38,
-                              ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        name,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        rarity.toUpperCase(),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: green,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
+              _badgeItem(Icons.star, 'Quiz Master', green),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Badge system পরবর্তীতে Admin-managed হবে।',
+            style: TextStyle(
+              color: Colors.white38,
+              fontSize: 12,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _badgeItem(IconData icon, String title, Color color) {
+    return Expanded(
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 38),
+          const SizedBox(height: 10),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 12,
+            ),
+          ),
         ],
       ),
     );
@@ -823,14 +698,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
               value: accuracy,
               minHeight: 12,
               backgroundColor: Colors.white12,
-              valueColor:
-                  const AlwaysStoppedAnimation<Color>(green),
+              valueColor: const AlwaysStoppedAnimation<Color>(green),
             ),
           ),
           const SizedBox(height: 20),
           Row(
             children: [
-              Expanded(child: _miniStat('Correct', correct, green)),
+              Expanded(
+                child: _miniStat('Correct', correct, green),
+              ),
               Expanded(
                 child: _miniStat('Wrong', wrong, Colors.redAccent),
               ),
@@ -909,12 +785,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
           final avatarUrl = profile['avatar_url']?.toString();
 
-          final userBadges =
-              profile['user_badges'] as List<dynamic>? ?? [];
-
-          final rankRows =
-              profile['rank_rows'] as List<dynamic>? ?? [];
-
           final playerId = user.id.substring(0, 8).toUpperCase();
 
           return ListView(
@@ -955,11 +825,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           children: [
                             CircleAvatar(
                               radius: 58,
-                              backgroundColor:
-                                  const Color(0xFF25372C),
+                              backgroundColor: const Color(0xFF25372C),
                               backgroundImage:
-                                  avatarUrl != null &&
-                                          avatarUrl.isNotEmpty
+                                  avatarUrl != null && avatarUrl.isNotEmpty
                                       ? NetworkImage(avatarUrl)
                                       : null,
                               child: avatarUrl == null ||
@@ -994,8 +862,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         const SizedBox(width: 18),
                         Expanded(
                           child: Column(
-                            crossAxisAlignment:
-                                CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 nickname,
@@ -1053,7 +920,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
 
               // Rank Card
-              _buildRankCard(xp, rankRows),
+              _buildRankCard(
+                xp,
+                profile['rank_image_url']?.toString(),
+              ),
 
               // Statistics
               const Padding(
@@ -1100,13 +970,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               const SizedBox(height: 22),
 
+              // Quiz History
               _buildHistoryPreview(),
 
-              // Admin-gifted badges
-              _buildBadges(userBadges),
+              // Badges
+              _buildBadges(),
 
+              // Performance
               _buildPerformance(correct, wrong),
 
+              // Nickname
               _card(
                 child: ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -1121,6 +994,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
 
+              // Refresh
               OutlinedButton.icon(
                 onPressed: () => setState(() {}),
                 icon: const Icon(Icons.refresh, color: green),
@@ -1132,6 +1006,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               const SizedBox(height: 15),
 
+              // Logout
               FilledButton.icon(
                 onPressed: _logout,
                 icon: const Icon(Icons.logout),
@@ -1164,6 +1039,7 @@ class AuthDialog extends StatefulWidget {
 class _AuthDialogState extends State<AuthDialog> {
   final supabase = Supabase.instance.client;
 
+  // FIX: green এখন AuthDialog State-এর ভিতরেও আছে
   static const Color green = Color(0xFF27D66B);
 
   final emailController = TextEditingController();
