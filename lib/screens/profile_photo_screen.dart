@@ -99,7 +99,7 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
     } catch (e) {
       if (!mounted) return;
 
-      showMessage('ছবি Upload করা যায়নি। আবার চেষ্টা করুন।');
+      showMessage('Upload Error: $e');
     } finally {
       if (mounted) {
         setState(() {
