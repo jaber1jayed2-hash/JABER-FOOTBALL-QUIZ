@@ -115,9 +115,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     result['wrong_answers'] = wrong;
 
     // Admin panel-এর quiz_ranks টেবিল থেকে বর্তমান XP অনুযায়ী Rank image আনা।
-    // টেবিল/নেটওয়ার্কে সমস্যা হলে Profile-এর বাকি তথ্য স্বাভাবিকভাবে দেখাবে।
     try {
       final currentXp = _toInt(profile['xp']);
+
       final rankRow = await supabase
           .from('quiz_ranks')
           .select('rank_name,min_xp,image_url')
@@ -126,7 +126,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           .limit(1)
           .maybeSingle();
 
-      result['rank_image_url'] = rankRow?['image_url']?.toString();
+      result['rank_image_url'] =
+          rankRow?['image_url']?.toString();
     } catch (_) {
       result['rank_image_url'] = null;
     }
@@ -397,7 +398,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Center(
-                  child: rankImageUrl != null && rankImageUrl.isNotEmpty
+                  child: rankImageUrl != null &&
+                          rankImageUrl.isNotEmpty
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(14),
                           child: Image.network(
@@ -790,9 +792,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           return ListView(
             padding: const EdgeInsets.all(18),
             children: [
-              Row(
+              const Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'MY PROFILE',
                       style: TextStyle(
@@ -800,14 +802,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         fontSize: 27,
                         fontWeight: FontWeight.bold,
                       ),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => _changeNickname(nickname),
-                    icon: const Icon(
-                      Icons.settings,
-                      color: green,
-                      size: 28,
                     ),
                   ),
                 ],
@@ -864,12 +858,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                nickname,
-                                style: const TextStyle(
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      nickname,
+                                      style: const TextStyle(
+                                        fontSize: 23,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: () =>
+                                        _changeNickname(nickname),
+                                    tooltip: 'নিকনেম পরিবর্তন করুন',
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 38,
+                                      minHeight: 38,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.edit,
+                                      color: green,
+                                      size: 21,
+                                    ),
+                                  ),
+                                ],
                               ),
                               const SizedBox(height: 12),
                               Text(
@@ -979,21 +995,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // Performance
               _buildPerformance(correct, wrong),
 
-              // Nickname
-              _card(
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.edit, color: green),
-                  title: const Text('নিকনেম পরিবর্তন করুন'),
-                  trailing: const Icon(
-                    Icons.arrow_forward_ios,
-                    color: green,
-                    size: 17,
-                  ),
-                  onTap: () => _changeNickname(nickname),
-                ),
-              ),
-
               // Refresh
               OutlinedButton.icon(
                 onPressed: () => setState(() {}),
@@ -1039,7 +1040,6 @@ class AuthDialog extends StatefulWidget {
 class _AuthDialogState extends State<AuthDialog> {
   final supabase = Supabase.instance.client;
 
-  // FIX: green এখন AuthDialog State-এর ভিতরেও আছে
   static const Color green = Color(0xFF27D66B);
 
   final emailController = TextEditingController();
