@@ -14,6 +14,8 @@ h1{color:#27d66b;font-size:25px}
 h2{font-size:19px;margin-top:0}
 .panel{background:#151d18;border:1px solid #26352b;border-radius:12px;padding:16px;margin:15px 0}
 input,select,textarea{width:100%;padding:12px;margin:7px 0 12px;background:#0b120e;color:#fff;border:1px solid #34463a;border-radius:7px}
+input[type=checkbox]{width:20px;height:20px;accent-color:#27d66b}
+input[type=file]{padding:9px}
 button{background:#27d66b;color:#061009;border:0;border-radius:7px;padding:11px 14px;font-weight:bold;margin:4px;cursor:pointer}
 button.secondary{background:#34463a;color:white}
 button.danger{background:#d94b4b;color:white}
@@ -21,22 +23,26 @@ button:disabled{opacity:.5}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .user,.badge{background:#0b120e;border:1px solid #34463a;padding:12px;border-radius:9px;margin:7px 0}
 .user{display:flex;align-items:center;gap:10px}
-.user img,.badge img{width:45px;height:45px;border-radius:50%;object-fit:cover}
-.badge img{border-radius:8px}
+.user img{width:48px;height:48px;border-radius:50%;object-fit:cover;background:#26352b}
 .user-info{flex:1;min-width:0}
-.small{font-size:12px;color:#aab9ae}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.row>*{flex:1}
 .badge-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
 .badge-card{background:#0b120e;border:1px solid #34463a;border-radius:9px;padding:12px}
-.badge-card img{width:65px;height:65px;object-fit:contain}
+.badge-card img{width:75px;height:75px;object-fit:contain;background:#151d18;border-radius:9px}
+.gift-badge{display:flex;align-items:center;gap:10px;background:#0b120e;border:1px solid #34463a;border-radius:9px;padding:10px;margin:7px 0}
+.gift-badge img{width:55px;height:55px;object-fit:contain;border-radius:8px;background:#151d18}
+.gift-info{flex:1}
+.rarity{font-size:12px;color:#27d66b;font-weight:bold}
+.small{font-size:12px;color:#aab9ae}
 .hidden{display:none}
-.status{padding:10px;border-radius:7px;background:#202c23;margin:10px 0;white-space:pre-wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
 .tabs{display:flex;gap:5px;flex-wrap:wrap}
 .tabs button{flex:1}
+.status{padding:10px;border-radius:7px;background:#202c23;margin:10px 0;white-space:pre-wrap}
+.preview{width:100px;height:100px;object-fit:contain;background:#0b120e;border:1px solid #34463a;border-radius:10px;padding:5px;margin:8px 0}
+.table-wrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;min-width:600px}
 th,td{padding:10px;border-bottom:1px solid #34463a;text-align:left;font-size:13px}
-.table-wrap{overflow-x:auto}
 label{font-size:14px}
 </style>
 </head>
@@ -44,11 +50,9 @@ label{font-size:14px}
 <div class="container">
 <h1>🏅 Badge Management</h1>
 <p class="small">JABER FOOTBALL QUIZ — Admin Panel</p>
-
 <div id="status" class="status">অ্যাডমিন যাচাই করা হচ্ছে...</div>
 
 <div id="app" class="hidden">
-
 <div class="tabs">
 <button onclick="showTab('users')">👥 Users & Gift</button>
 <button onclick="showTab('badges')">🏅 Badge List</button>
@@ -57,8 +61,8 @@ label{font-size:14px}
 
 <section id="usersTab" class="panel">
 <h2>👥 ব্যবহারকারী নির্বাচন</h2>
-<p class="small">ব্যবহারকারীরা স্বয়ংক্রিয়ভাবে তালিকায় আসবে। একাধিক ব্যবহারকারী নির্বাচন করতে পারবেন।</p>
-<input id="userSearch" placeholder="নাম দিয়ে ব্যবহারকারী খুঁজুন..." oninput="filterUsers()">
+<p class="small">ব্যবহারকারীর Profile Photo ও নাম এখানে দেখা যাবে।</p>
+<input id="userSearch" placeholder="নাম দিয়ে ব্যবহারকারী খুঁজুন..." oninput="renderUsers()">
 <div class="row">
 <button class="secondary" onclick="selectAllVisible()">সব নির্বাচন</button>
 <button class="secondary" onclick="clearUsers()">নির্বাচন বাতিল</button>
@@ -72,7 +76,7 @@ label{font-size:14px}
 
 <hr>
 <h2>🎁 ব্যাজ উপহার দিন</h2>
-<label>ব্যাজ নির্বাচন করুন</label>
+<p class="small">ছবি, নাম ও Rarity দেখে ব্যাজ নির্বাচন করুন।</p>
 <div id="giftBadgeList" class="badge-list">ব্যাজ লোড হচ্ছে...</div>
 <label>উপহারের কারণ (ঐচ্ছিক)</label>
 <textarea id="giftReason" rows="2" placeholder="যেমন: বিশেষ অবদানের জন্য"></textarea>
@@ -82,12 +86,16 @@ label{font-size:14px}
 <section id="badgesTab" class="panel hidden">
 <h2>🏅 ব্যাজ তৈরি ও পরিচালনা</h2>
 <input type="hidden" id="editBadgeId">
+
 <label>ব্যাজের নাম</label>
 <input id="badgeName" placeholder="যেমন: Quiz Master">
+
 <label>ব্যাজ কোড (ইংরেজিতে, ইউনিক)</label>
 <input id="badgeCode" placeholder="যেমন: quiz_master">
+
 <label>বিবরণ</label>
 <textarea id="badgeDescription" rows="2" placeholder="ব্যাজটির বিবরণ"></textarea>
+
 <div class="row">
 <div>
 <label>ক্যাটাগরি</label>
@@ -102,7 +110,7 @@ label{font-size:14px}
 </select>
 </div>
 <div>
-<label>Rarity</label>
+<label>Rarity / Quality</label>
 <select id="badgeRarity">
 <option>Common</option>
 <option>Rare</option>
@@ -112,10 +120,14 @@ label{font-size:14px}
 </select>
 </div>
 </div>
-<label>ব্যাজ ছবির URL</label>
-<input id="badgeImage" placeholder="https://...">
+
+<label>ব্যাজের ছবি — ফোনের Gallery থেকে নির্বাচন করুন</label>
+<input type="file" id="badgeFile" accept="image/*" onchange="previewBadgeImage()">
+<img id="badgePreview" class="preview hidden" alt="Badge preview">
+<p class="small">নতুন ব্যাজের জন্য ছবি নির্বাচন করুন। পুরোনো ব্যাজ Edit করার সময় নতুন ছবি না দিলে আগের ছবিই থাকবে।</p>
+
 <div class="row">
-<button onclick="saveBadge()">💾 ব্যাজ সংরক্ষণ</button>
+<button onclick="saveBadge()" id="saveButton">💾 ব্যাজ সংরক্ষণ</button>
 <button class="secondary" onclick="resetBadgeForm()">নতুন ব্যাজ</button>
 </div>
 <div id="badgeList" class="badge-list"></div>
@@ -123,18 +135,13 @@ label{font-size:14px}
 
 <section id="historyTab" class="panel hidden">
 <h2>📜 ব্যাজ উপহারের ইতিহাস</h2>
-<input id="historySearch" placeholder="ব্যবহারকারী বা ব্যাজের নাম খুঁজুন..." oninput="filterHistory()">
+<input id="historySearch" placeholder="ব্যবহারকারী বা ব্যাজের নাম খুঁজুন..." oninput="renderHistory()">
 <div class="table-wrap">
 <table>
 <thead>
 <tr>
-<th>ব্যবহারকারী</th>
-<th>ব্যাজ</th>
-<th>তারিখ</th>
-<th>অ্যাডমিন</th>
-<th>কারণ</th>
-<th>অবস্থা</th>
-<th>কাজ</th>
+<th>ব্যবহারকারী</th><th>ব্যাজ</th><th>তারিখ</th>
+<th>অ্যাডমিন</th><th>কারণ</th><th>অবস্থা</th><th>কাজ</th>
 </tr>
 </thead>
 <tbody id="historyBody"></tbody>
@@ -147,6 +154,7 @@ label{font-size:14px}
 <script>
 const SUPABASE_URL="https://cuvfoltgtopchiugrbuf.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_9Ap4_wNTgEujxZy8wq4sKg_x1IsQd8D";
+const BUCKET="app-assets";
 const db=supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
 
 let currentUser=null;
@@ -156,9 +164,10 @@ let history=[];
 let selectedUsers=new Set();
 let selectedBadges=new Set();
 let page=0;
+let oldImageUrl=null;
 const PAGE_SIZE=30;
-
 const $=id=>document.getElementById(id);
+
 function message(t){$("status").textContent=t}
 function escapeHtml(v){
  return String(v??"").replace(/[&<>"']/g,c=>({
@@ -170,15 +179,19 @@ function showTab(tab){
   $(x+"Tab").classList.toggle("hidden",x!==tab);
  });
 }
+function imageFallback(){
+ return "data:image/svg+xml,"+encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100%" height="100%" fill="#26352b"/><text x="50%" y="58%" font-size="40" text-anchor="middle" fill="#27d66b">★</text></svg>'
+ );
+}
 async function start(){
  try{
   const {data:{session},error}=await db.auth.getSession();
   if(error)throw error;
   if(!session){message("প্রথমে অ্যাডমিন হিসেবে লগইন করুন।");return;}
   currentUser=session.user;
-  const {data:admin,error:adminError}=await db
-   .from("admin_users").select("user_id")
-   .eq("user_id",currentUser.id).maybeSingle();
+  const {data:admin,error:adminError}=await db.from("admin_users")
+   .select("user_id").eq("user_id",currentUser.id).maybeSingle();
   if(adminError)throw adminError;
   if(!admin){message("আপনার অ্যাডমিন অনুমতি নেই।");return;}
   $("app").classList.remove("hidden");
@@ -186,13 +199,13 @@ async function start(){
   await Promise.all([loadUsers(),loadBadges(),loadHistory()]);
  }catch(e){message("সমস্যা: "+e.message);}
 }
+
 async function loadUsers(){
  const from=page*PAGE_SIZE,to=from+PAGE_SIZE-1;
  const {data,error}=await db.from("profiles")
   .select("id,display_name,country,avatar_url")
-  .order("display_name",{ascending:true})
-  .range(from,to);
- if(error){$("userList").textContent="ব্যবহারকারী লোড করা যায়নি: "+error.message;return;}
+  .order("display_name",{ascending:true}).range(from,to);
+ if(error){$("userList").textContent="ব্যবহারকারী লোড হয়নি: "+error.message;return;}
  users=data||[];
  renderUsers();
  $("pageInfo").textContent="পৃষ্ঠা "+(page+1);
@@ -202,16 +215,15 @@ function renderUsers(){
  const filtered=users.filter(u=>(u.display_name||"").toLowerCase().includes(q));
  $("userList").innerHTML=filtered.length?filtered.map(u=>`
  <div class="user">
- <input type="checkbox" style="width:20px" ${selectedUsers.has(u.id)?"checked":""}
+ <input type="checkbox" ${selectedUsers.has(u.id)?"checked":""}
  onchange="toggleUser('${u.id}',this.checked)">
- <img src="${escapeHtml(u.avatar_url||"")}" onerror="this.style.display='none'">
+ <img src="${escapeHtml(u.avatar_url||"")}" onerror="this.onerror=null;this.src=imageFallback()">
  <div class="user-info">
  <b>${escapeHtml(u.display_name||"নাম নেই")}</b>
  <div class="small">${escapeHtml(u.country||"দেশ দেওয়া নেই")}</div>
  </div>
  </div>`).join(""):"কোনো ব্যবহারকারী পাওয়া যায়নি।";
 }
-function filterUsers(){renderUsers()}
 function toggleUser(id,on){on?selectedUsers.add(id):selectedUsers.delete(id)}
 function selectAllVisible(){
  const q=$("userSearch").value.trim().toLowerCase();
@@ -224,9 +236,8 @@ async function nextUsers(){page++;await loadUsers()}
 async function previousUsers(){if(page>0){page--;await loadUsers()}}
 
 async function loadBadges(){
- const {data,error}=await db.from("badges").select("*")
- .order("name",{ascending:true});
- if(error){$("badgeList").textContent="ব্যাজ লোড করা যায়নি: "+error.message;return;}
+ const {data,error}=await db.from("badges").select("*").order("name");
+ if(error){$("badgeList").textContent="ব্যাজ লোড হয়নি: "+error.message;return;}
  badges=data||[];
  renderBadges();
  renderGiftBadges();
@@ -234,9 +245,10 @@ async function loadBadges(){
 function renderBadges(){
  $("badgeList").innerHTML=badges.map(b=>`
  <div class="badge-card">
- <img src="${escapeHtml(b.image_url||"")}" onerror="this.style.display='none'">
- <b>${escapeHtml(b.name)}</b>
- <div class="small">${escapeHtml(b.category)} · ${escapeHtml(b.rarity)}</div>
+ <img src="${escapeHtml(b.image_url||"")}" onerror="this.onerror=null;this.src=imageFallback()">
+ <h3>${escapeHtml(b.name)}</h3>
+ <div class="rarity">${escapeHtml(b.rarity||"Common")}</div>
+ <div class="small">${escapeHtml(b.category||"Special")}</div>
  <p class="small">${escapeHtml(b.description||"")}</p>
  <button class="secondary" onclick="editBadge('${b.id}')">Edit</button>
  <button class="danger" onclick="toggleBadge('${b.id}',${!b.is_active})">${b.is_active?"বন্ধ করুন":"চালু করুন"}</button>
@@ -244,34 +256,72 @@ function renderBadges(){
 }
 function renderGiftBadges(){
  $("giftBadgeList").innerHTML=badges.filter(b=>b.is_active).map(b=>`
- <label class="badge">
- <input type="checkbox" style="width:20px"
+ <label class="gift-badge">
+ <input type="checkbox" ${selectedBadges.has(b.id)?"checked":""}
  onchange="toggleBadgeSelection('${b.id}',this.checked)">
- ${escapeHtml(b.name)}
- <div class="small">${escapeHtml(b.rarity)}</div>
+ <img src="${escapeHtml(b.image_url||"")}" onerror="this.onerror=null;this.src=imageFallback()">
+ <div class="gift-info">
+ <b>${escapeHtml(b.name)}</b>
+ <div class="rarity">${escapeHtml(b.rarity||"Common")}</div>
+ <div class="small">${escapeHtml(b.category||"Special")}</div>
+ </div>
  </label>`).join("")||"কোনো সক্রিয় ব্যাজ নেই।";
 }
 function toggleBadgeSelection(id,on){on?selectedBadges.add(id):selectedBadges.delete(id)}
+
+function previewBadgeImage(){
+ const file=$("badgeFile").files[0];
+ if(!file)return;
+ if(!file.type.startsWith("image/")){alert("শুধু ছবি নির্বাচন করুন।");$("badgeFile").value="";return;}
+ $("badgePreview").src=URL.createObjectURL(file);
+ $("badgePreview").classList.remove("hidden");
+}
+
+async function uploadBadgeImage(file){
+ const extension=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");
+ const path="badges/"+crypto.randomUUID()+"."+(extension||"jpg");
+ const {error}=await db.storage.from(BUCKET).upload(path,file,{
+  contentType:file.type,upsert:false
+ });
+ if(error)throw error;
+ const {data}=db.storage.from(BUCKET).getPublicUrl(path);
+ return data.publicUrl;
+}
+
 async function saveBadge(){
  const id=$("editBadgeId").value;
  const name=$("badgeName").value.trim();
  const code=$("badgeCode").value.trim().toLowerCase();
+ const file=$("badgeFile").files[0];
  if(!name||!code){alert("ব্যাজের নাম ও কোড দিন।");return;}
- const payload={
-  name,code,
-  description:$("badgeDescription").value.trim(),
-  category:$("badgeCategory").value,
-  rarity:$("badgeRarity").value,
-  image_url:$("badgeImage").value.trim()||null,
-  is_active:true
- };
- const result=id
-  ?await db.from("badges").update(payload).eq("id",id)
-  :await db.from("badges").insert(payload);
- if(result.error){alert("সংরক্ষণ হয়নি: "+result.error.message);return;}
- alert("ব্যাজ সংরক্ষণ হয়েছে।");
- resetBadgeForm();
- await loadBadges();
+ if(!/^[a-z0-9_]+$/.test(code)){alert("ব্যাজ কোডে শুধু ইংরেজি ছোট হাতের অক্ষর, সংখ্যা ও underscore ব্যবহার করুন।");return;}
+ $("saveButton").disabled=true;
+ try{
+  let imageUrl=oldImageUrl;
+  if(file){
+   if(file.size>5*1024*1024)throw new Error("ছবির সাইজ ৫ MB-এর কম রাখুন।");
+   imageUrl=await uploadBadgeImage(file);
+  }
+  const payload={
+   name,code,
+   description:$("badgeDescription").value.trim(),
+   category:$("badgeCategory").value,
+   rarity:$("badgeRarity").value,
+   image_url:imageUrl||null,
+   is_active:true
+  };
+  const result=id
+   ?await db.from("badges").update(payload).eq("id",id)
+   :await db.from("badges").insert(payload);
+  if(result.error)throw result.error;
+  alert("ব্যাজ সফলভাবে সংরক্ষণ হয়েছে।");
+  resetBadgeForm();
+  await loadBadges();
+ }catch(e){
+  alert("সংরক্ষণ করা যায়নি: "+e.message);
+ }finally{
+  $("saveButton").disabled=false;
+ }
 }
 function editBadge(id){
  const b=badges.find(x=>x.id===id);if(!b)return;
@@ -281,12 +331,22 @@ function editBadge(id){
  $("badgeDescription").value=b.description||"";
  $("badgeCategory").value=b.category||"Special";
  $("badgeRarity").value=b.rarity||"Common";
- $("badgeImage").value=b.image_url||"";
+ oldImageUrl=b.image_url||null;
+ $("badgeFile").value="";
+ if(oldImageUrl){
+  $("badgePreview").src=oldImageUrl;
+  $("badgePreview").classList.remove("hidden");
+ }else{
+  $("badgePreview").classList.add("hidden");
+ }
+ showTab("badges");
  window.scrollTo({top:0,behavior:"smooth"});
 }
 function resetBadgeForm(){
- ["editBadgeId","badgeName","badgeCode","badgeDescription","badgeImage"]
- .forEach(id=>$(id).value="");
+ ["editBadgeId","badgeName","badgeCode","badgeDescription"].forEach(id=>$(id).value="");
+ $("badgeFile").value="";
+ $("badgePreview").classList.add("hidden");
+ oldImageUrl=null;
 }
 async function toggleBadge(id,active){
  if(!confirm(active?"ব্যাজটি চালু করবেন?":"ব্যাজটি বন্ধ করবেন?"))return;
@@ -294,6 +354,7 @@ async function toggleBadge(id,active){
  if(error){alert(error.message);return;}
  await loadBadges();
 }
+
 async function giftBadges(){
  if(!selectedUsers.size){alert("কমপক্ষে একজন ব্যবহারকারী নির্বাচন করুন।");return;}
  if(!selectedBadges.size){alert("কমপক্ষে একটি ব্যাজ নির্বাচন করুন।");return;}
@@ -302,28 +363,18 @@ async function giftBadges(){
  const rows=[];
  selectedUsers.forEach(userId=>{
   selectedBadges.forEach(badgeId=>{
-   rows.push({
-    user_id:userId,
-    badge_id:badgeId,
-    gifted_by:currentUser.id,
-    gift_reason:reason||null
-   });
+   rows.push({user_id:userId,badge_id:badgeId,gifted_by:currentUser.id,gift_reason:reason||null});
   });
  });
- const {data,error}=await db.from("user_badges")
-  .insert(rows).select();
- if(error){
-  alert("উপহার দেওয়া যায়নি: "+error.message+
-  "\nএকই ব্যাজ আগে দেওয়া থাকলেও এই বার্তা আসতে পারে।");
-  return;
- }
+ const {data,error}=await db.from("user_badges").insert(rows).select();
+ if(error){alert("উপহার দেওয়া যায়নি: "+error.message);return;}
  alert((data||[]).length+"টি ব্যাজ উপহার দেওয়া হয়েছে।");
- selectedUsers.clear();
- selectedBadges.clear();
+ selectedUsers.clear();selectedBadges.clear();
  $("giftReason").value="";
  renderUsers();renderGiftBadges();
  await loadHistory();
 }
+
 async function loadHistory(){
  const {data,error}=await db.from("user_badges")
  .select("id,user_id,badge_id,gifted_by,gift_reason,gifted_at,revoked_at,profiles!user_badges_user_id_fkey(display_name),badges(name),admin:profiles!user_badges_gifted_by_fkey(display_name)")
@@ -349,7 +400,6 @@ function renderHistory(){
  <td>${h.revoked_at?"—":`<button class="danger" onclick="revokeBadge('${h.id}')">বাতিল</button>`}</td>
  </tr>`).join("")||"<tr><td colspan='7'>কোনো ইতিহাস নেই।</td></tr>";
 }
-function filterHistory(){renderHistory()}
 async function revokeBadge(id){
  if(!confirm("এই ব্যবহারকারীর ব্যাজটি বাতিল করবেন?"))return;
  const {error}=await db.from("user_badges")
