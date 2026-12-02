@@ -993,8 +993,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   Expanded(
                                     child: Text(
                                       nickname,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(
                                         fontSize: 23,
                                         fontWeight: FontWeight.bold,
@@ -1004,16 +1002,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   IconButton(
                                     tooltip: 'নিকনেম পরিবর্তন করুন',
                                     onPressed: () => _changeNickname(nickname),
-                                    visualDensity: VisualDensity.compact,
-                                    padding: EdgeInsets.zero,
-                                    constraints: const BoxConstraints(
-                                      minWidth: 36,
-                                      minHeight: 36,
-                                    ),
                                     icon: const Icon(
                                       Icons.edit,
                                       color: green,
-                                      size: 20,
+                                      size: 21,
                                     ),
                                   ),
                                 ],
