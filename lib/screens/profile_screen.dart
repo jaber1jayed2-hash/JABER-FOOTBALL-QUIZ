@@ -26,7 +26,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return int.tryParse(value?.toString() ?? '') ?? fallback;
   }
 
-  static const List> ranks = [
+  static const List<Map<String, dynamic>> ranks = [
     {'name': 'BRONZE I', 'xp': 0},
     {'name': 'BRONZE II', 'xp': 200},
     {'name': 'BRONZE III', 'xp': 350},
@@ -83,7 +83,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     };
   }
 
-  Future?> _loadProfile() async {
+  Future<Map<String, dynamic>?> _loadProfile() async {
     final user = supabase.auth.currentUser;
     if (user == null) return null;
 
@@ -119,7 +119,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
         .order('gifted_at', ascending: false);
 
     // Admin-এর Rank Image
-    // quiz_ranks টেবিলের সব কলাম নিয়ে Rank-এর নাম মিলিয়ে ছবি খোঁজা হবে।
     List<dynamic> rankRows = [];
 
     try {
@@ -658,7 +657,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: TextStyle(color: Colors.white60),
           ),
           const SizedBox(height: 20),
-
           if (userBadges.isEmpty)
             const Center(
               child: Padding(
@@ -867,7 +865,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     return SafeArea(
-      child: FutureBuilder?>(
+      child: FutureBuilder<Map<String, dynamic>?>(
         future: _loadProfile(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -1001,7 +999,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                   IconButton(
                                     tooltip: 'নিকনেম পরিবর্তন করুন',
-                                    onPressed: () => _changeNickname(nickname),
+                                    onPressed: () =>
+                                        _changeNickname(nickname),
                                     icon: const Icon(
                                       Icons.edit,
                                       color: green,
