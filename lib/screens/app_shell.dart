@@ -5,8 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'home_screen.dart';
-import 'quiz_screen.dart';
-import 'live_screen.dart';
+import 'tournament_screen.dart';
 import 'profile_screen.dart';
 import 'contact_developer_screen.dart';
 import 'nickname_screen.dart';
@@ -35,12 +34,12 @@ class _AppShellState extends State<AppShell> {
   String _banReason = '';
   String? _checkedUserId;
 
-  final pages = const [
-    HomeScreen(),
-    QuizScreen(),
-    LiveScreen(),
-    ProfileScreen(),
-    ContactDeveloperScreen(),
+  final List<Widget> pages = [
+    const HomeScreen(),
+    TournamentScreen(),
+    const LeaderboardPlaceholderScreen(),
+    const ProfileScreen(),
+    const ContactDeveloperScreen(),
   ];
 
   @override
@@ -243,29 +242,113 @@ class _AppShellState extends State<AppShell> {
         },
         backgroundColor: const Color(0xFF111914),
         indicatorColor: const Color(0xFF245D39),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'হোম',
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'HOME',
           ),
           NavigationDestination(
-            icon: Icon(Icons.sports_soccer),
-            label: 'কুইজ',
+            icon: Icon(Icons.emoji_events_outlined),
+            selectedIcon: Icon(Icons.emoji_events_rounded),
+            label: 'TOURNAMENT',
           ),
           NavigationDestination(
-            icon: Icon(Icons.scoreboard_outlined),
-            label: 'লাইভ স্কোর',
+            icon: Icon(Icons.stacked_bar_chart_rounded),
+            selectedIcon: Icon(Icons.trending_up_rounded),
+            label: 'LEADERBOARD',
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            label: 'প্রোফাইল',
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'PROFILE',
           ),
           NavigationDestination(
             icon: Icon(Icons.contact_support_outlined),
-            label: 'Developer',
+            selectedIcon: Icon(Icons.contact_support_rounded),
+            label: 'DEVELOPER',
           ),
         ],
+      ),
+    );
+  }
+}
+
+// =====================================================
+// LEADERBOARD PLACEHOLDER
+// পরে এখানে Supabase থেকে আসল Ranking যুক্ত করা হবে।
+// =====================================================
+
+class LeaderboardPlaceholderScreen extends StatelessWidget {
+  const LeaderboardPlaceholderScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF090D0B),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 22,
+                vertical: 32,
+              ),
+              decoration: BoxDecoration(
+                color: const Color(0xFF151D18),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: const Color(0xFF27D66B).withOpacity(0.28),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.leaderboard_rounded,
+                    size: 76,
+                    color: Color(0xFF27D66B),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'LEADERBOARD',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 25,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'CLIMB THE RANKS',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFF27D66B),
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'লিডারবোর্ডের সম্পূর্ণ ব্যবস্থা পরবর্তী ধাপে তৈরি করা হবে।',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 14,
+                      height: 1.6,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
