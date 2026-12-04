@@ -126,10 +126,17 @@ class _QuizScreenState extends State<QuizScreen> {
 
       final mode = widget.initialMode!;
 
+      // Home Screen থেকে আসা সব standalone quiz mode-এর নাম।
+      // Country/Player/Club Quiz-এর subject selection আলাদা initialCategory দিয়ে চলে।
       final names = {
+        'general_mcq': 'General MCQ',
         'guess_player': 'Guess the Player',
         'guess_club': 'Guess the Club',
+        'guess_country': 'Guess the Country',
         'guess_jersey': 'Guess the Jersey',
+        'guess_stadium': 'Guess the Stadium',
+        'guess_silhouette': 'Guess the Silhouette',
+        'guess_clues': 'Guess by Clues',
       };
 
       final name = names[mode];
