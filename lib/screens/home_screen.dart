@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'quiz_screen.dart';
@@ -15,7 +16,6 @@ class _HomeScreenState extends State<HomeScreen> {
   String? loadError;
   bool loading = true;
 
-  static const Color background = Color(0xFF090D0B);
   static const Color green = Color(0xFF27D66B);
   static const Color surface = Color(0xFF151D18);
 
@@ -84,15 +84,6 @@ class _HomeScreenState extends State<HomeScreen> {
           initialCategory: category,
           initialMode: mode,
         ),
-      ),
-    );
-  }
-
-  void showFeatureMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: const Color(0xFF164B2C),
       ),
     );
   }
@@ -188,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget buildQuizGrid() {
     final quizItems = [
       _QuizItem(
-        icon: Icons.flag,
+        icon: Icons.public,
         title: 'দেশভিত্তিক কুইজ',
         category: 'country',
       ),
@@ -201,6 +192,11 @@ class _HomeScreenState extends State<HomeScreen> {
         icon: Icons.shield,
         title: 'ক্লাব কুইজ',
         category: 'club',
+      ),
+      _QuizItem(
+        icon: Icons.quiz,
+        title: 'General MCQ',
+        mode: 'general_mcq',
       ),
       _QuizItem(
         icon: Icons.person_search,
@@ -216,6 +212,21 @@ class _HomeScreenState extends State<HomeScreen> {
         icon: Icons.checkroom,
         title: 'Guess the Jersey',
         mode: 'guess_jersey',
+      ),
+      _QuizItem(
+        icon: Icons.stadium,
+        title: 'Guess the Stadium',
+        mode: 'guess_stadium',
+      ),
+      _QuizItem(
+        icon: Icons.person_outline,
+        title: 'Guess the Silhouette',
+        mode: 'guess_silhouette',
+      ),
+      _QuizItem(
+        icon: Icons.lightbulb_outline,
+        title: 'Guess the Clues',
+        mode: 'guess_clues',
       ),
     ];
 
@@ -244,34 +255,6 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         );
       },
-    );
-  }
-
-  Widget buildExtraFeatures() {
-    return Column(
-      children: [
-        _FeatureRow(
-          icon: Icons.groups,
-          title: 'বন্ধুদের সঙ্গে',
-          subtitle: 'বন্ধুদের সঙ্গে কুইজ খেলার সুবিধা',
-          onTap: () {
-            showFeatureMessage(
-              'বন্ধুদের ফিচার পরবর্তী ধাপে চালু করা হবে।',
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-        _FeatureRow(
-          icon: Icons.sports_esports,
-          title: 'মাল্টিপ্লেয়ার',
-          subtitle: 'অনলাইনে একসঙ্গে কুইজ খেলার সুবিধা',
-          onTap: () {
-            showFeatureMessage(
-              'মাল্টিপ্লেয়ার ফিচার পরবর্তী ধাপে চালু করা হবে।',
-            );
-          },
-        ),
-      ],
     );
   }
 
@@ -328,52 +311,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
             buildCover(),
 
-            const SizedBox(height: 22),
-
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF164B2C),
-                    Color(0xFF102018),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: green.withOpacity(0.2),
-                ),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.emoji_events,
-                    color: green,
-                    size: 36,
-                  ),
-                  SizedBox(height: 12),
-                  Text(
-                    'আজকের চ্যালেঞ্জ',
-                    style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                  SizedBox(height: 5),
-                  Text(
-                    'প্রতিদিন কুইজ খেলুন এবং XP অর্জন করুন।',
-                    style: TextStyle(
-                      color: Colors.white70,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
             const SizedBox(height: 25),
 
             buildSectionTitle(
@@ -385,29 +322,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             buildQuizGrid(),
 
-            const SizedBox(height: 25),
-
-            buildSectionTitle(
-              'আরও ফিচার',
-              subtitle: 'বন্ধুদের সঙ্গে ফুটবল কুইজ উপভোগ করুন',
-            ),
-
-            const SizedBox(height: 14),
-
-            buildExtraFeatures(),
-
             const SizedBox(height: 20),
-
-            const Text(
-              'নোট: লাইভ ডেটা ও অনলাইন ফিচার ব্যাকএন্ড/API সংযোগের পর চালু হবে।',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white54,
-                fontSize: 12,
-              ),
-            ),
-
-            const SizedBox(height: 15),
           ],
         ),
       ),
@@ -476,60 +391,6 @@ class _HomeTile extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FeatureRow extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _FeatureRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: const Color(0xFF151D18),
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: ListTile(
-        onTap: onTap,
-        leading: CircleAvatar(
-          backgroundColor: const Color(0xFF164B2C),
-          child: Icon(
-            icon,
-            color: const Color(0xFF27D66B),
-          ),
-        ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: const TextStyle(
-            color: Colors.white54,
-            fontSize: 12,
-          ),
-        ),
-        trailing: const Icon(
-          Icons.arrow_forward_ios,
-          size: 16,
-          color: Color(0xFF27D66B),
         ),
       ),
     );
