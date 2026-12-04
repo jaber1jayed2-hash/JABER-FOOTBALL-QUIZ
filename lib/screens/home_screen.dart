@@ -1,8 +1,6 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'quiz_screen.dart';
-import 'tournament_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -16,6 +14,10 @@ class _HomeScreenState extends State<HomeScreen> {
   String logoUrl = '';
   String? loadError;
   bool loading = true;
+
+  static const Color background = Color(0xFF090D0B);
+  static const Color green = Color(0xFF27D66B);
+  static const Color surface = Color(0xFF151D18);
 
   @override
   void initState() {
@@ -71,78 +73,22 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void openFeature(String title) {
-    if (title == 'টুর্নামেন্ট') {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => const TournamentScreen(),
+  void openQuiz({
+    String? category,
+    String? mode,
+  }) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => QuizScreen(
+          initialCategory: category,
+          initialMode: mode,
         ),
-      );
-      return;
-    }
+      ),
+    );
+  }
 
-    String? category;
-    String? mode;
-
-    switch (title) {
-      case 'দেশভিত্তিক কুইজ':
-        category = 'country';
-        break;
-
-      case 'প্লেয়ার কুইজ':
-        category = 'player';
-        break;
-
-      case 'ক্লাব কুইজ':
-        category = 'club';
-        break;
-
-      case 'Guess the Player':
-        mode = 'guess_player';
-        break;
-
-      case 'Guess the Club':
-        mode = 'guess_club';
-        break;
-
-      case 'Guess the Jersey':
-        mode = 'guess_jersey';
-        break;
-    }
-
-    if (category != null || mode != null) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => QuizScreen(
-            initialCategory: category,
-            initialMode: mode,
-          ),
-        ),
-      );
-      return;
-    }
-
-    String message;
-
-    switch (title) {
-      case 'লিডারবোর্ড':
-        message = 'লিডারবোর্ড পেজ পরবর্তী ধাপে চালু করা হবে।';
-        break;
-
-      case 'বন্ধুদের সঙ্গে':
-        message = 'বন্ধুদের ফিচার পরবর্তী ধাপে চালু করা হবে।';
-        break;
-
-      case 'মাল্টিপ্লেয়ার':
-        message = 'মাল্টিপ্লেয়ার পেজ পরবর্তী ধাপে চালু করা হবে।';
-        break;
-
-      default:
-        message = 'ফিচারটি শিগগিরই চালু হবে।';
-    }
-
+  void showFeatureMessage(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
@@ -167,14 +113,14 @@ class _HomeScreenState extends State<HomeScreen> {
               errorBuilder: (context, error, stackTrace) {
                 return const Icon(
                   Icons.sports_soccer,
-                  color: Color(0xFF27D66B),
+                  color: green,
                   size: 35,
                 );
               },
             )
           : const Icon(
               Icons.sports_soccer,
-              color: Color(0xFF27D66B),
+              color: green,
               size: 35,
             ),
     );
@@ -213,18 +159,136 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget buildSectionTitle(String title, {String? subtitle}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              color: Colors.white54,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget buildQuizGrid() {
+    final quizItems = [
+      _QuizItem(
+        icon: Icons.flag,
+        title: 'দেশভিত্তিক কুইজ',
+        category: 'country',
+      ),
+      _QuizItem(
+        icon: Icons.person,
+        title: 'প্লেয়ার কুইজ',
+        category: 'player',
+      ),
+      _QuizItem(
+        icon: Icons.shield,
+        title: 'ক্লাব কুইজ',
+        category: 'club',
+      ),
+      _QuizItem(
+        icon: Icons.person_search,
+        title: 'Guess the Player',
+        mode: 'guess_player',
+      ),
+      _QuizItem(
+        icon: Icons.sports_soccer,
+        title: 'Guess the Club',
+        mode: 'guess_club',
+      ),
+      _QuizItem(
+        icon: Icons.checkroom,
+        title: 'Guess the Jersey',
+        mode: 'guess_jersey',
+      ),
+    ];
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: quizItems.length,
+      gridDelegate:
+          const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        childAspectRatio: 1.35,
+      ),
+      itemBuilder: (context, index) {
+        final item = quizItems[index];
+
+        return _HomeTile(
+          icon: item.icon,
+          title: item.title,
+          onTap: () {
+            openQuiz(
+              category: item.category,
+              mode: item.mode,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget buildExtraFeatures() {
+    return Column(
+      children: [
+        _FeatureRow(
+          icon: Icons.groups,
+          title: 'বন্ধুদের সঙ্গে',
+          subtitle: 'বন্ধুদের সঙ্গে কুইজ খেলার সুবিধা',
+          onTap: () {
+            showFeatureMessage(
+              'বন্ধুদের ফিচার পরবর্তী ধাপে চালু করা হবে।',
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        _FeatureRow(
+          icon: Icons.sports_esports,
+          title: 'মাল্টিপ্লেয়ার',
+          subtitle: 'অনলাইনে একসঙ্গে কুইজ খেলার সুবিধা',
+          onTap: () {
+            showFeatureMessage(
+              'মাল্টিপ্লেয়ার ফিচার পরবর্তী ধাপে চালু করা হবে।',
+            );
+          },
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
       child: RefreshIndicator(
         onRefresh: loadHomeSettings,
+        color: green,
+        backgroundColor: surface,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(18),
           children: [
             if (loading)
               const LinearProgressIndicator(
-                color: Color(0xFF27D66B),
+                color: green,
                 backgroundColor: Color(0xFF164B2C),
               ),
 
@@ -232,7 +296,9 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 10),
               Text(
                 'সেটিংস লোড করা যায়নি: $loadError',
-                style: const TextStyle(color: Colors.redAccent),
+                style: const TextStyle(
+                  color: Colors.redAccent,
+                ),
               ),
               TextButton(
                 onPressed: loadHomeSettings,
@@ -246,11 +312,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 12),
                 const Expanded(
                   child: Text(
-                    'JABER FOOTBALL QUIZ',
+                    'WELCOME TO FOOTBALL QUIZ',
                     style: TextStyle(
-                      fontSize: 19,
+                      fontSize: 18,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5,
+                      letterSpacing: 0.4,
+                      color: Colors.white,
                     ),
                   ),
                 ),
@@ -275,13 +342,16 @@ class _HomeScreenState extends State<HomeScreen> {
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: green.withOpacity(0.2),
+                ),
               ),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
                     Icons.emoji_events,
-                    color: Color(0xFF27D66B),
+                    color: green,
                     size: 36,
                   ),
                   SizedBox(height: 12),
@@ -290,98 +360,73 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(
                       fontSize: 21,
                       fontWeight: FontWeight.bold,
+                      color: Colors.white,
                     ),
                   ),
+                  SizedBox(height: 5),
                   Text(
                     'প্রতিদিন কুইজ খেলুন এবং XP অর্জন করুন।',
+                    style: TextStyle(
+                      color: Colors.white70,
+                    ),
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 22),
+            const SizedBox(height: 25),
 
-            const Text(
+            buildSectionTitle(
               'আপনার ফুটবল জগৎ',
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.bold,
-              ),
+              subtitle: 'আপনার পছন্দের কুইজ নির্বাচন করুন',
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
-            Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: [
-                _HomeTile(
-                  icon: Icons.flag,
-                  title: 'দেশভিত্তিক কুইজ',
-                  onTap: () => openFeature('দেশভিত্তিক কুইজ'),
-                ),
-                _HomeTile(
-                  icon: Icons.person,
-                  title: 'প্লেয়ার কুইজ',
-                  onTap: () => openFeature('প্লেয়ার কুইজ'),
-                ),
-                _HomeTile(
-                  icon: Icons.shield,
-                  title: 'ক্লাব কুইজ',
-                  onTap: () => openFeature('ক্লাব কুইজ'),
-                ),
-                _HomeTile(
-                  icon: Icons.person_search,
-                  title: 'Guess the Player',
-                  onTap: () => openFeature('Guess the Player'),
-                ),
-                _HomeTile(
-                  icon: Icons.sports_soccer,
-                  title: 'Guess the Club',
-                  onTap: () => openFeature('Guess the Club'),
-                ),
-                _HomeTile(
-                  icon: Icons.checkroom,
-                  title: 'Guess the Jersey',
-                  onTap: () => openFeature('Guess the Jersey'),
-                ),
-                _HomeTile(
-                  icon: Icons.leaderboard,
-                  title: 'লিডারবোর্ড',
-                  onTap: () => openFeature('লিডারবোর্ড'),
-                ),
-                _HomeTile(
-                  icon: Icons.groups,
-                  title: 'বন্ধুদের সঙ্গে',
-                  onTap: () => openFeature('বন্ধুদের সঙ্গে'),
-                ),
-                _HomeTile(
-                  icon: Icons.emoji_events,
-                  title: 'টুর্নামেন্ট',
-                  onTap: () => openFeature('টুর্নামেন্ট'),
-                ),
-                _HomeTile(
-                  icon: Icons.sports_esports,
-                  title: 'মাল্টিপ্লেয়ার',
-                  onTap: () => openFeature('মাল্টিপ্লেয়ার'),
-                ),
-              ],
+            buildQuizGrid(),
+
+            const SizedBox(height: 25),
+
+            buildSectionTitle(
+              'আরও ফিচার',
+              subtitle: 'বন্ধুদের সঙ্গে ফুটবল কুইজ উপভোগ করুন',
             ),
+
+            const SizedBox(height: 14),
+
+            buildExtraFeatures(),
 
             const SizedBox(height: 20),
 
             const Text(
               'নোট: লাইভ ডেটা ও অনলাইন ফিচার ব্যাকএন্ড/API সংযোগের পর চালু হবে।',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 color: Colors.white54,
                 fontSize: 12,
               ),
             ),
+
+            const SizedBox(height: 15),
           ],
         ),
       ),
     );
   }
+}
+
+class _QuizItem {
+  final IconData icon;
+  final String title;
+  final String? category;
+  final String? mode;
+
+  const _QuizItem({
+    required this.icon,
+    required this.title,
+    this.category,
+    this.mode,
+  });
 }
 
 class _HomeTile extends StatelessWidget {
@@ -397,29 +442,94 @@ class _HomeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 155,
-      child: Card(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(15),
-            child: Column(
-              children: [
-                Icon(
-                  icon,
-                  color: const Color(0xFF27D66B),
-                  size: 28,
+    return Card(
+      color: const Color(0xFF151D18),
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: const Color(0xFF27D66B).withOpacity(0.15),
+        ),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                color: const Color(0xFF27D66B),
+                size: 31,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeatureRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _FeatureRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: const Color(0xFF151D18),
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: ListTile(
+        onTap: onTap,
+        leading: CircleAvatar(
+          backgroundColor: const Color(0xFF164B2C),
+          child: Icon(
+            icon,
+            color: const Color(0xFF27D66B),
+          ),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(
+            color: Colors.white54,
+            fontSize: 12,
+          ),
+        ),
+        trailing: const Icon(
+          Icons.arrow_forward_ios,
+          size: 16,
+          color: Color(0xFF27D66B),
         ),
       ),
     );
