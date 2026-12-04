@@ -16,6 +16,7 @@ class _HomeScreenState extends State<HomeScreen> {
   String? loadError;
   bool loading = true;
 
+  static const Color background = Color(0xFF090D0B);
   static const Color green = Color(0xFF27D66B);
   static const Color surface = Color(0xFF151D18);
 
@@ -179,24 +180,24 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget buildQuizGrid() {
     final quizItems = [
       _QuizItem(
-        icon: Icons.public,
-        title: 'দেশভিত্তিক কুইজ',
-        category: 'country',
+        icon: Icons.quiz,
+        title: 'General MCQ',
+        mode: 'general_mcq',
       ),
       _QuizItem(
         icon: Icons.person,
-        title: 'প্লেয়ার কুইজ',
+        title: 'Player Quiz',
         category: 'player',
       ),
       _QuizItem(
         icon: Icons.shield,
-        title: 'ক্লাব কুইজ',
+        title: 'Club Quiz',
         category: 'club',
       ),
       _QuizItem(
-        icon: Icons.quiz,
-        title: 'General MCQ',
-        mode: 'general_mcq',
+        icon: Icons.flag,
+        title: 'Country Quiz',
+        category: 'country',
       ),
       _QuizItem(
         icon: Icons.person_search,
@@ -209,6 +210,11 @@ class _HomeScreenState extends State<HomeScreen> {
         mode: 'guess_club',
       ),
       _QuizItem(
+        icon: Icons.flag_outlined,
+        title: 'Guess the Country',
+        mode: 'guess_country',
+      ),
+      _QuizItem(
         icon: Icons.checkroom,
         title: 'Guess the Jersey',
         mode: 'guess_jersey',
@@ -219,13 +225,13 @@ class _HomeScreenState extends State<HomeScreen> {
         mode: 'guess_stadium',
       ),
       _QuizItem(
-        icon: Icons.person_outline,
+        icon: Icons.visibility,
         title: 'Guess the Silhouette',
         mode: 'guess_silhouette',
       ),
       _QuizItem(
         icon: Icons.lightbulb_outline,
-        title: 'Guess the Clues',
+        title: 'Guess by Clues',
         mode: 'guess_clues',
       ),
     ];
@@ -322,7 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             buildQuizGrid(),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 15),
           ],
         ),
       ),
