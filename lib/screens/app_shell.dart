@@ -12,6 +12,7 @@ import 'contact_developer_screen.dart';
 import 'nickname_screen.dart';
 import 'country_screen.dart';
 import 'profile_photo_screen.dart';
+import 'leaderboard_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
