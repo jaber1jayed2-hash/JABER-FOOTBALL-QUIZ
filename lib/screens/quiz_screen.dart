@@ -398,18 +398,31 @@ class _QuizScreenState extends State<QuizScreen> {
 
                           Navigator.pop(sheetContext);
 
-                          Navigator.push(
-                            this.context,
-                            MaterialPageRoute(
-                              builder: (_) => QuizPlayScreen(
-                                mode: mode,
-                                questionCount: count,
-                                quizName: quizName,
-                                subjectCode: subjectCode,
-                                subjectType: subjectType,
-                              ),
+                          final playScreen = MaterialPageRoute(
+                            builder: (_) => QuizPlayScreen(
+                              mode: mode,
+                              questionCount: count,
+                              quizName: quizName,
+                              subjectCode: subjectCode,
+                              subjectType: subjectType,
                             ),
                           );
+
+                          // Home Screen থেকে সরাসরি আসা standalone mode-এ
+                          // Quiz Screen-এর মেনুতে আর ফিরে যেতে হবে না।
+                          if (widget.initialMode != null &&
+                              widget.initialCategory == null) {
+                            Navigator.pushReplacement(
+                              this.context,
+                              playScreen,
+                            );
+                          } else {
+                            // Player / Club / Country subject quiz আগের মতোই থাকবে।
+                            Navigator.push(
+                              this.context,
+                              playScreen,
+                            );
+                          }
                         },
                         icon: const Icon(Icons.play_arrow),
                         label: const Text(
@@ -888,6 +901,22 @@ class _QuizScreenState extends State<QuizScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Home Screen থেকে নির্দিষ্ট mode নিয়ে এলে Quiz Menu দেখাব না।
+    // Settings লোড হওয়ার পর startInitialMode() সরাসরি প্রশ্নসংখ্যার
+    // Bottom Sheet খুলবে।
+    if (widget.initialMode != null && activeCategory == null) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF090D0B),
+        body: SafeArea(
+          child: Center(
+            child: CircularProgressIndicator(
+              color: Color(0xFF27D66B),
+            ),
+          ),
+        ),
+      );
+    }
+
     if (activeCategory != null) {
       return Scaffold(
         appBar: AppBar(
