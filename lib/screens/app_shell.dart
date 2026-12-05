@@ -1,3 +1,4 @@
+
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -34,9 +35,10 @@ class _AppShellState extends State<AppShell> {
   String _banReason = '';
   String? _checkedUserId;
 
-  final List<Widget> pages = [
+  late final List<Widget> pages = [
     const HomeScreen(),
     TournamentScreen(),
+    const OneVsOnePlaceholderScreen(),
     const LeaderboardPlaceholderScreen(),
     const ProfileScreen(),
     const ContactDeveloperScreen(),
@@ -92,7 +94,8 @@ class _AppShellState extends State<AppShell> {
       final profile = await supabase
           .from('profiles')
           .select(
-              'display_name, country, is_banned, ban_reason, onboarding_completed')
+            'display_name, country, is_banned, ban_reason, onboarding_completed',
+          )
           .eq('id', user.id)
           .maybeSingle();
 
@@ -158,9 +161,8 @@ class _AppShellState extends State<AppShell> {
       await supabase
           .from('profiles')
           .update({
-            'onboarding_completed': true,
-          })
-          .eq('id', user.id);
+        'onboarding_completed': true,
+      }).eq('id', user.id);
 
       if (!mounted) return;
 
@@ -235,41 +237,268 @@ class _AppShellState extends State<AppShell> {
         index: index,
         children: pages,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (value) {
-          setState(() => index = value);
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          height: 68,
+          decoration: const BoxDecoration(
+            color: Color(0xFF111914),
+            border: Border(
+              top: BorderSide(
+                color: Color(0xFF26352B),
+                width: 0.7,
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              _buildNavItem(
+                itemIndex: 0,
+                icon: Icons.home_outlined,
+                selectedIcon: Icons.home_rounded,
+                label: 'HOME',
+              ),
+              _buildNavItem(
+                itemIndex: 1,
+                icon: Icons.emoji_events_outlined,
+                selectedIcon: Icons.emoji_events_rounded,
+                label: 'TOURNAMENT',
+              ),
+              _buildNavItem(
+                itemIndex: 2,
+                isVsButton: true,
+                label: '1vs1',
+              ),
+              _buildNavItem(
+                itemIndex: 3,
+                icon: Icons.stacked_bar_chart_rounded,
+                selectedIcon: Icons.trending_up_rounded,
+                label: 'LEADERBOARD',
+              ),
+              _buildNavItem(
+                itemIndex: 4,
+                icon: Icons.person_outline_rounded,
+                selectedIcon: Icons.person_rounded,
+                label: 'PROFILE',
+              ),
+              _buildNavItem(
+                itemIndex: 5,
+                icon: Icons.contact_support_outlined,
+                selectedIcon: Icons.contact_support_rounded,
+                label: 'DEVELOPER',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavItem({
+    required int itemIndex,
+    required String label,
+    IconData? icon,
+    IconData? selectedIcon,
+    bool isVsButton = false,
+  }) {
+    final selected = index == itemIndex;
+    const green = Color(0xFF27D66B);
+
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            index = itemIndex;
+          });
         },
+        splashColor: green.withOpacity(0.12),
+        highlightColor: green.withOpacity(0.06),
+        child: SizedBox(
+          height: 68,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isVsButton)
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: green,
+                    shape: BoxShape.circle,
+                    border: selected
+                        ? Border.all(
+                            color: Colors.white,
+                            width: 1.5,
+                          )
+                        : null,
+                  ),
+                  child: const Text(
+                    'VS',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                )
+              else
+                Icon(
+                  selected ? selectedIcon : icon,
+                  size: 23,
+                  color: selected ? green : Colors.white60,
+                ),
+
+              const SizedBox(height: 4),
+
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 1),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: selected ? green : Colors.white60,
+                    fontSize: 8,
+                    fontWeight:
+                        selected ? FontWeight.w800 : FontWeight.w600,
+                    letterSpacing: 0,
+                    height: 1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// =====================================================
+// 1VS1 PLACEHOLDER SCREEN
+// পরে এখানে Online Friend-vs-Friend Multiplayer যুক্ত হবে।
+// =====================================================
+
+class OneVsOnePlaceholderScreen extends StatelessWidget {
+  const OneVsOnePlaceholderScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF090D0B),
+      appBar: AppBar(
         backgroundColor: const Color(0xFF111914),
-        indicatorColor: const Color(0xFF245D39),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'HOME',
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: const Text(
+          '1vs1 MATCH',
+          style: TextStyle(
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1,
           ),
-          NavigationDestination(
-            icon: Icon(Icons.emoji_events_outlined),
-            selectedIcon: Icon(Icons.emoji_events_rounded),
-            label: 'TOURNAMENT',
+        ),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 22,
+                vertical: 34,
+              ),
+              decoration: BoxDecoration(
+                color: const Color(0xFF151D18),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                  color: const Color(0xFF27D66B).withOpacity(0.3),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 92,
+                    height: 92,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF27D66B),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Text(
+                      'VS',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 34,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  const Text(
+                    '1vs1 ONLINE MATCH',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'বন্ধুর সাথে সরাসরি ফুটবল কুইজে '
+                    'প্রতিযোগিতা করুন।',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontSize: 15,
+                      height: 1.7,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF27D66B).withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Text(
+                      'COMING SOON',
+                      style: TextStyle(
+                        color: Color(0xFF27D66B),
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    '1vs1 Multiplayer ব্যবস্থা পরবর্তী ধাপে '
+                    'তৈরি করা হবে।',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white54,
+                      fontSize: 13,
+                      height: 1.6,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.stacked_bar_chart_rounded),
-            selectedIcon: Icon(Icons.trending_up_rounded),
-            label: 'LEADERBOARD',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'PROFILE',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.contact_support_outlined),
-            selectedIcon: Icon(Icons.contact_support_rounded),
-            label: 'DEVELOPER',
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -529,9 +758,7 @@ class _BanScreenState extends State<BanScreen> {
                     color: Colors.redAccent,
                     size: 90,
                   ),
-
                   const SizedBox(height: 20),
-
                   const Text(
                     'আপনার অ্যাকাউন্টটি ব্যান করা হয়েছে',
                     textAlign: TextAlign.center,
@@ -541,9 +768,7 @@ class _BanScreenState extends State<BanScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const SizedBox(height: 15),
-
                   Text(
                     'আপনি বর্তমানে $appName অ্যাপ '
                     'ব্যবহার করতে পারবেন না। '
@@ -555,10 +780,8 @@ class _BanScreenState extends State<BanScreen> {
                       height: 1.6,
                     ),
                   ),
-
                   if (widget.reason.trim().isNotEmpty) ...[
                     const SizedBox(height: 20),
-
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(14),
@@ -578,9 +801,7 @@ class _BanScreenState extends State<BanScreen> {
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-
                           const SizedBox(height: 8),
-
                           Text(
                             widget.reason,
                             textAlign: TextAlign.center,
@@ -592,15 +813,11 @@ class _BanScreenState extends State<BanScreen> {
                       ),
                     ),
                   ],
-
                   const SizedBox(height: 28),
-
                   const Divider(
                     color: Colors.white12,
                   ),
-
                   const SizedBox(height: 15),
-
                   const Text(
                     'Developer-এর সাথে যোগাযোগ',
                     style: TextStyle(
@@ -609,9 +826,7 @@ class _BanScreenState extends State<BanScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-
                   const SizedBox(height: 18),
-
                   if (loading)
                     const CircularProgressIndicator(
                       color: Color(0xFF27D66B),
@@ -622,13 +837,11 @@ class _BanScreenState extends State<BanScreen> {
                         Icons.person,
                         developerName,
                       ),
-
                     if (developerPhone.isNotEmpty)
                       _infoRow(
                         Icons.phone,
                         developerPhone,
                       ),
-
                     if (developerName.isEmpty &&
                         developerPhone.isEmpty &&
                         whatsappLink.isEmpty)
@@ -640,16 +853,12 @@ class _BanScreenState extends State<BanScreen> {
                         ),
                       ),
                   ],
-
                   const SizedBox(height: 25),
-
                   SizedBox(
                     width: double.infinity,
                     height: 52,
                     child: FilledButton.icon(
-                      onPressed: loading
-                          ? null
-                          : _openWhatsApp,
+                      onPressed: loading ? null : _openWhatsApp,
                       icon: const Icon(Icons.chat),
                       label: const Text(
                         'WhatsApp-এ যোগাযোগ',
@@ -659,8 +868,7 @@ class _BanScreenState extends State<BanScreen> {
                         ),
                       ),
                       style: FilledButton.styleFrom(
-                        backgroundColor:
-                            const Color(0xFF27D66B),
+                        backgroundColor: const Color(0xFF27D66B),
                         foregroundColor: Colors.black,
                       ),
                     ),
@@ -683,9 +891,7 @@ class _BanScreenState extends State<BanScreen> {
             icon,
             color: const Color(0xFF27D66B),
           ),
-
           const SizedBox(width: 12),
-
           Expanded(
             child: Text(
               text,
@@ -724,9 +930,7 @@ class LoginRequiredScreen extends StatelessWidget {
                   size: 85,
                   color: Color(0xFF27D66B),
                 ),
-
                 const SizedBox(height: 25),
-
                 const Text(
                   'JABER FOOTBALL QUIZ',
                   textAlign: TextAlign.center,
@@ -735,9 +939,7 @@ class LoginRequiredScreen extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-
                 const SizedBox(height: 12),
-
                 const Text(
                   'অ্যাপে প্রবেশ করতে হলে প্রথমে '
                   'লগইন অথবা নতুন অ্যাকাউন্ট তৈরি করুন।',
@@ -747,9 +949,7 @@ class LoginRequiredScreen extends StatelessWidget {
                     fontSize: 15,
                   ),
                 ),
-
                 const SizedBox(height: 30),
-
                 SizedBox(
                   width: double.infinity,
                   height: 52,
