@@ -40,7 +40,7 @@ class _AppShellState extends State<AppShell> {
     const HomeScreen(),
     TournamentScreen(),
     const OneVsOnePlaceholderScreen(),
-    const LeaderboardPlaceholderScreen(),
+    const LeaderboardScreen(),
     const ProfileScreen(),
     const ContactDeveloperScreen(),
   ];
