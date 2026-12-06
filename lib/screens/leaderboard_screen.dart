@@ -21,6 +21,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
   bool loading = true;
   String? error;
+
   List<LeaderboardPlayer> players = [];
   List<RankInfo> ranks = [];
 
@@ -29,6 +30,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     super.initState();
     loadLeaderboard();
   }
+
+  // =========================================
+  // LOAD LEADERBOARD
+  // =========================================
 
   Future<void> loadLeaderboard() async {
     if (mounted) {
@@ -73,10 +78,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
       final loadedPlayers = profileRows
           .where((row) {
-            return (row['display_name'] ?? '')
-                .toString()
-                .trim()
-                .isNotEmpty;
+            // ব্যান করা অ্যাকাউন্ট কখনো দেখানো হবে না।
+            final banned = row['is_banned'] == true;
+
+            final name =
+                (row['display_name'] ?? '').toString().trim();
+
+            return !banned && name.isNotEmpty;
           })
           .map((row) {
             final xp = (row['xp'] as num?)?.toInt() ?? 0;
@@ -109,6 +117,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     }
   }
 
+  // =========================================
+  // FIND PLAYER RANK
+  // =========================================
+
   RankInfo findRank(int xp, List<RankInfo> rankList) {
     RankInfo? selected;
 
@@ -129,6 +141,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         );
   }
 
+  // =========================================
+  // OPEN PLAYER PROFILE
+  // =========================================
+
   void openPlayer(LeaderboardPlayer player, int position) {
     Navigator.push(
       context,
@@ -141,12 +157,20 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     );
   }
 
+  // =========================================
+  // FORMAT POINTS
+  // =========================================
+
   String formatPoints(int value) {
     return value.toString().replaceAllMapped(
       RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
       (match) => '${match[1]},',
     );
   }
+
+  // =========================================
+  // MAIN BUILD
+  // =========================================
 
   @override
   Widget build(BuildContext context) {
@@ -155,7 +179,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       body: SafeArea(
         child: loading
             ? const Center(
-                child: CircularProgressIndicator(color: green),
+                child: CircularProgressIndicator(
+                  color: green,
+                ),
               )
             : error != null
                 ? _errorView()
@@ -169,64 +195,117 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     );
   }
 
+  // =========================================
+  // MAIN SCROLL CONTENT
+  // =========================================
+
   Widget _mainContent() {
-    return ListView(
+    return CustomScrollView(
+      key: const PageStorageKey<String>('leaderboard_scroll'),
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 28),
-      children: [
-        _header(),
+      slivers: [
 
-        const SizedBox(height: 30),
+        // HEADER
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: _header(),
+          ),
+        ),
 
-        _sectionDivider(),
+        // DIVIDER
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 30, 16, 26),
+          sliver: SliverToBoxAdapter(
+            child: _sectionDivider(),
+          ),
+        ),
 
-        const SizedBox(height: 26),
+        // TOP 3 TITLE
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverToBoxAdapter(
+            child: _championsTitle(),
+          ),
+        ),
 
-        _championsTitle(),
+        // TOP 3 CARDS
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(12, 22, 12, 28),
+          sliver: SliverToBoxAdapter(
+            child: players.isEmpty
+                ? _emptyPlayers()
+                : _championsSection(),
+          ),
+        ),
 
-        const SizedBox(height: 22),
+        // DIVIDER
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          sliver: SliverToBoxAdapter(
+            child: _sectionDivider(),
+          ),
+        ),
 
-        if (players.isEmpty)
-          _emptyPlayers()
-        else
-          _championsSection(),
+        // ALL PLAYERS HEADING
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverToBoxAdapter(
+            child: _rankingHeading(),
+          ),
+        ),
 
-        const SizedBox(height: 28),
-
-        _sectionDivider(),
-
-        const SizedBox(height: 24),
-
-        _rankingHeading(),
-
-        const SizedBox(height: 22),
-
+        // ALL PLAYERS LIST
         if (players.isNotEmpty)
-          ...List.generate(players.length, (index) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _playerRow(
-                players[index],
-                index + 1,
-              ),
-            );
-          }),
-
-        const SizedBox(height: 14),
-
-        if (players.isNotEmpty)
-          Center(
-            child: Text(
-              'মোট ${players.length} জন খেলোয়াড়',
-              style: const TextStyle(
-                color: muted,
-                fontSize: 14,
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(12, 22, 12, 0),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _playerRow(
+                      players[index],
+                      index + 1,
+                    ),
+                  );
+                },
+                childCount: players.length,
               ),
             ),
           ),
+
+        // EMPTY LIST MESSAGE
+        if (players.isEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+            sliver: SliverToBoxAdapter(
+              child: _emptyRanking(),
+            ),
+          ),
+
+        // TOTAL PLAYERS
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
+          sliver: SliverToBoxAdapter(
+            child: Center(
+              child: Text(
+                'মোট ${players.length} জন খেলোয়াড়',
+                style: const TextStyle(
+                  color: muted,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
+
+  // =========================================
+  // HEADER
+  // =========================================
 
   Widget _header() {
     return Row(
@@ -280,12 +359,20 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     );
   }
 
+  // =========================================
+  // DIVIDER
+  // =========================================
+
   Widget _sectionDivider() {
     return Container(
       height: 1,
       color: const Color(0xFF29352E),
     );
   }
+
+  // =========================================
+  // TOP 3 TITLE
+  // =========================================
 
   Widget _championsTitle() {
     return const Row(
@@ -307,26 +394,43 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     );
   }
 
+  // =========================================
+  // TOP 3 SECTION
+  // =========================================
+
   Widget _championsSection() {
-    if (players.length < 3) {
+    final count = players.length >= 3 ? 3 : players.length;
+
+    if (count == 1) {
       return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: List.generate(players.length, (index) {
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: _championCard(
-                players[index],
-                index + 1,
-              ),
-            ),
-          );
-        }),
+        children: [
+          const Spacer(),
+          SizedBox(
+            width: 170,
+            child: _championCard(players[0], 1),
+          ),
+          const Spacer(),
+        ],
+      );
+    }
+
+    if (count == 2) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _championCard(players[0], 1),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _championCard(players[1], 2),
+          ),
+        ],
       );
     }
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: _championCard(players[1], 2),
@@ -342,6 +446,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       ],
     );
   }
+
+  // =========================================
+  // CHAMPION CARD
+  // =========================================
 
   Widget _championCard(
     LeaderboardPlayer player,
@@ -364,8 +472,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     return GestureDetector(
       onTap: () => openPlayer(player, position),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 300),
-        padding: const EdgeInsets.fromLTRB(9, 14, 9, 15),
+        constraints: const BoxConstraints(
+          minHeight: 270,
+        ),
+        padding: const EdgeInsets.fromLTRB(7, 14, 7, 15),
         decoration: BoxDecoration(
           color: isFirst
               ? const Color(0xFF252F20)
@@ -379,7 +489,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               : null,
         ),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -387,15 +497,15 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 Text(
                   medal,
                   style: TextStyle(
-                    fontSize: isFirst ? 30 : 24,
+                    fontSize: isFirst ? 27 : 23,
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 Text(
                   '$position',
                   style: TextStyle(
                     color: medalColor,
-                    fontSize: isFirst ? 32 : 27,
+                    fontSize: isFirst ? 30 : 26,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -405,8 +515,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
             const SizedBox(height: 12),
 
             Container(
-              width: isFirst ? 104 : 90,
-              height: isFirst ? 104 : 90,
+              width: isFirst ? 96 : 84,
+              height: isFirst ? 96 : 84,
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
@@ -417,11 +527,11 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               ),
               child: _avatar(
                 player.avatarUrl,
-                iconSize: 42,
+                iconSize: 38,
               ),
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 13),
 
             Text(
               player.name,
@@ -430,16 +540,20 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 16,
+                fontSize: 15,
                 fontWeight: FontWeight.w800,
               ),
             ),
 
             const SizedBox(height: 12),
 
+            // শুধু Rank Name, Rank Image নয়।
             Container(
+              constraints: const BoxConstraints(
+                maxWidth: double.infinity,
+              ),
               padding: const EdgeInsets.symmetric(
-                horizontal: 12,
+                horizontal: 9,
                 vertical: 6,
               ),
               decoration: BoxDecoration(
@@ -453,38 +567,31 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: medalColor,
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ),
 
-            const SizedBox(height: 10),
-
-            _rankImage(
-              player.rank.imageUrl,
-              medalColor,
-            ),
-
-            const SizedBox(height: 10),
+            const SizedBox(height: 13),
 
             Text(
               formatPoints(player.points),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 22,
+                fontSize: 21,
                 fontWeight: FontWeight.w800,
               ),
             ),
 
-            const SizedBox(height: 6),
+            const SizedBox(height: 5),
 
             const Text(
               'Points',
               style: TextStyle(
                 color: muted,
-                fontSize: 16,
+                fontSize: 15,
               ),
             ),
           ],
@@ -493,37 +600,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     );
   }
 
-  Widget _rankImage(String url, Color color) {
-    if (url.trim().isEmpty) {
-      return Text(
-        'Rank Image',
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: color,
-          fontSize: 14,
-        ),
-      );
-    }
-
-    return SizedBox(
-      height: 42,
-      width: 64,
-      child: Image.network(
-        url,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) {
-          return Text(
-            'Rank Image',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: color,
-              fontSize: 13,
-            ),
-          );
-        },
-      ),
-    );
-  }
+  // =========================================
+  // ALL PLAYERS HEADING
+  // =========================================
 
   Widget _rankingHeading() {
     return const Row(
@@ -546,12 +625,16 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           'ALL PLAYERS',
           style: TextStyle(
             color: muted,
-            fontSize: 14,
+            fontSize: 12,
           ),
         ),
       ],
     );
   }
+
+  // =========================================
+  // INDIVIDUAL PLAYER ROW
+  // =========================================
 
   Widget _playerRow(
     LeaderboardPlayer player,
@@ -587,12 +670,12 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
 
               _avatar(
                 player.avatarUrl,
-                size: 65,
-                iconSize: 29,
+                size: 58,
+                iconSize: 28,
                 backgroundColor: const Color(0xFF263D31),
               ),
 
-              const SizedBox(width: 13),
+              const SizedBox(width: 12),
 
               Expanded(
                 child: Column(
@@ -604,18 +687,20 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 18,
+                        fontSize: 17,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+
                     const SizedBox(height: 5),
+
                     Text(
                       player.rank.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: green,
-                        fontSize: 16,
+                        fontSize: 14,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -623,7 +708,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 ),
               ),
 
-              const SizedBox(width: 8),
+              const SizedBox(width: 7),
 
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
@@ -632,16 +717,18 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                     formatPoints(player.points),
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 20,
+                      fontSize: 18,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
+
                   const SizedBox(height: 5),
+
                   const Text(
                     'Points',
                     style: TextStyle(
                       color: muted,
-                      fontSize: 15,
+                      fontSize: 13,
                     ),
                   ),
                 ],
@@ -652,6 +739,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       ),
     );
   }
+
+  // =========================================
+  // PLAYER AVATAR
+  // =========================================
 
   Widget _avatar(
     String url, {
@@ -669,6 +760,8 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
         child: imageUrl.isNotEmpty
             ? Image.network(
                 imageUrl,
+                width: size,
+                height: size,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) {
                   return _avatarFallback(iconSize);
@@ -689,9 +782,13 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     );
   }
 
+  // =========================================
+  // EMPTY TOP 3
+  // =========================================
+
   Widget _emptyPlayers() {
     return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 60),
+      padding: EdgeInsets.symmetric(vertical: 35),
       child: Column(
         children: [
           Icon(
@@ -702,6 +799,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
           SizedBox(height: 15),
           Text(
             'এখনো কোনো খেলোয়াড় নেই',
+            textAlign: TextAlign.center,
             style: TextStyle(
               color: Colors.white,
               fontSize: 17,
@@ -712,6 +810,30 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
       ),
     );
   }
+
+  // =========================================
+  // EMPTY RANKING
+  // =========================================
+
+  Widget _emptyRanking() {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 25),
+      child: Center(
+        child: Text(
+          'Ranking দেখানোর মতো কোনো খেলোয়াড় নেই।',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: muted,
+            fontSize: 14,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // =========================================
+  // ERROR VIEW
+  // =========================================
 
   Widget _errorView() {
     return Center(
@@ -725,7 +847,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               color: Colors.orangeAccent,
               size: 48,
             ),
+
             const SizedBox(height: 15),
+
             const Text(
               'Leaderboard লোড করা যায়নি',
               style: TextStyle(
@@ -734,7 +858,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 fontWeight: FontWeight.bold,
               ),
             ),
+
             const SizedBox(height: 9),
+
             Text(
               error ?? 'Unknown error',
               textAlign: TextAlign.center,
@@ -743,7 +869,9 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
                 fontSize: 12,
               ),
             ),
+
             const SizedBox(height: 20),
+
             ElevatedButton.icon(
               onPressed: loadLeaderboard,
               icon: const Icon(Icons.refresh),
@@ -759,6 +887,10 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
     );
   }
 }
+
+// =============================================
+// LEADERBOARD PLAYER MODEL
+// =============================================
 
 class LeaderboardPlayer {
   final String id;
@@ -777,6 +909,10 @@ class LeaderboardPlayer {
     required this.rank,
   });
 }
+
+// =============================================
+// RANK MODEL
+// =============================================
 
 class RankInfo {
   final String name;
