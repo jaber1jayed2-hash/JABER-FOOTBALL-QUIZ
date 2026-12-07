@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -253,16 +252,6 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
             _badgeGrid(),
 
           const SizedBox(height: 22),
-
-          const Text(
-            'এখানে Admin-এর আপলোড করা অর্জিত Badge Image, নাম ও Quality দেখানো হবে।',
-            style: TextStyle(
-              color: muted,
-              fontSize: 14,
-              height: 1.6,
-            ),
-            textAlign: TextAlign.center,
-          ),
         ],
       ),
     );
@@ -619,10 +608,10 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
       physics: const NeverScrollableScrollPhysics(),
       itemCount: earnedBadges.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 12,
-        childAspectRatio: 0.72,
+        crossAxisCount: 2,
+        crossAxisSpacing: 14,
+        mainAxisSpacing: 14,
+        childAspectRatio: 1.55,
       ),
       itemBuilder: (context, index) {
         return _badgeCard(earnedBadges[index]);
@@ -651,37 +640,37 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Expanded(
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFF24372C),
-                borderRadius: BorderRadius.circular(19),
-              ),
-              child: imageUrl.trim().isEmpty
-                  ? Icon(
-                      Icons.image_outlined,
-                      color: color,
-                      size: 43,
-                    )
-                  : ClipRRect(
-                      borderRadius: BorderRadius.circular(19),
-                      child: Image.network(
-                        imageUrl,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) {
-                          return Icon(
-                            Icons.image_outlined,
-                            color: color,
-                            size: 43,
-                          );
-                        },
-                      ),
-                    ),
+          Container(
+            width: double.infinity,
+            height: 76,
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 5,
             ),
+            decoration: BoxDecoration(
+              color: const Color(0xFF24372C),
+              borderRadius: BorderRadius.circular(40),
+            ),
+            child: imageUrl.trim().isEmpty
+                ? Icon(
+                    Icons.image_outlined,
+                    color: color,
+                    size: 42,
+                  )
+                : Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) {
+                      return Icon(
+                        Icons.image_outlined,
+                        color: color,
+                        size: 42,
+                      );
+                    },
+                  ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
 
           Text(
             name,
@@ -692,11 +681,11 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
               color: Colors.white,
               fontSize: 15,
               fontWeight: FontWeight.w800,
-              height: 1.4,
+              height: 1.25,
             ),
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 7),
 
           Container(
             padding: const EdgeInsets.symmetric(
