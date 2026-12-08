@@ -145,15 +145,19 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     switch (rarity) {
       case 'Rare':
         return const Color(0xFF42BDEB);
+
       case 'Epic':
-        return const Color(0xFFAD83FF);
+        return const Color(0xFFB388FF);
+
       case 'Legendary':
-        return const Color(0xFFFFA000);
+        return const Color(0xFFFFC247);
+
       case 'Mythic':
-        return const Color(0xFFEF70B5);
+        return const Color(0xFFFF65B3);
+
       case 'Common':
       default:
-        return const Color(0xFFAAB5AE);
+        return const Color(0xFF8FD6A5);
     }
   }
 
@@ -602,6 +606,10 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     );
   }
 
+  // =========================
+  // EARNED BADGES GRID
+  // =========================
+
   Widget _badgeGrid() {
     return GridView.builder(
       shrinkWrap: true,
@@ -611,7 +619,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 14,
         mainAxisSpacing: 14,
-        childAspectRatio: 1.55,
+        childAspectRatio: 0.78,
       ),
       itemBuilder: (context, index) {
         return _badgeCard(earnedBadges[index]);
@@ -632,24 +640,29 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
     final Color color = rarityColor(rarity);
 
     return Container(
-      padding: const EdgeInsets.all(9),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: color.withOpacity(0.22),
+          width: 1,
+        ),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
             width: double.infinity,
-            height: 76,
-            padding: const EdgeInsets.symmetric(
-              horizontal: 10,
-              vertical: 5,
-            ),
+            height: 85,
+            padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: const Color(0xFF24372C),
               borderRadius: BorderRadius.circular(40),
+              border: Border.all(
+                color: color.withOpacity(0.35),
+                width: 1,
+              ),
             ),
             child: imageUrl.trim().isEmpty
                 ? Icon(
@@ -670,7 +683,7 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
                   ),
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
           Text(
             name,
@@ -685,24 +698,41 @@ class _PlayerProfileScreenState extends State<PlayerProfileScreen> {
             ),
           ),
 
-          const SizedBox(height: 7),
+          const SizedBox(height: 9),
 
           Container(
             padding: const EdgeInsets.symmetric(
-              horizontal: 9,
-              vertical: 6,
+              horizontal: 13,
+              vertical: 7,
             ),
             decoration: BoxDecoration(
-              color: const Color(0xFF29352E),
+              gradient: LinearGradient(
+                colors: [
+                  color.withOpacity(0.35),
+                  color.withOpacity(0.15),
+                ],
+              ),
               borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: color.withOpacity(0.75),
+                width: 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: color.withOpacity(0.12),
+                  blurRadius: 8,
+                  spreadRadius: 1,
+                ),
+              ],
             ),
             child: Text(
               rarity.toUpperCase(),
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
+              style: TextStyle(
+                color: color,
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.6,
               ),
             ),
           ),
