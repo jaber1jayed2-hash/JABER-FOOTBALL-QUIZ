@@ -630,7 +630,165 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  Color _badgeRarityColor(String rarity) {
+    switch (rarity.trim().toLowerCase()) {
+      case 'rare':
+        return const Color(0xFF42BDEB);
+      case 'epic':
+        return const Color(0xFFB388FF);
+      case 'legendary':
+        return const Color(0xFFFFC247);
+      case 'mythic':
+        return const Color(0xFFFF65B3);
+      case 'common':
+      default:
+        return const Color(0xFF8FD6A5);
+    }
+  }
+
+  String _normalizeBadgeRarity(String rarity) {
+    switch (rarity.trim().toLowerCase()) {
+      case 'rare':
+        return 'Rare';
+      case 'epic':
+        return 'Epic';
+      case 'legendary':
+        return 'Legendary';
+      case 'mythic':
+        return 'Mythic';
+      case 'common':
+      default:
+        return 'Common';
+    }
+  }
+
+  Widget _buildBadgeCard({
+    required String name,
+    required String rarity,
+    required String imageUrl,
+  }) {
+    final normalizedRarity = _normalizeBadgeRarity(rarity);
+    final rarityColor = _badgeRarityColor(normalizedRarity);
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: rarityColor.withOpacity(0.38), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: rarityColor.withOpacity(0.08),
+            blurRadius: 12,
+            spreadRadius: 1,
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: double.infinity,
+            height: 85,
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              color: const Color(0xFF24372C),
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: rarityColor.withOpacity(0.42)),
+            ),
+            child: imageUrl.isNotEmpty
+                ? Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => Icon(
+                      Icons.military_tech,
+                      color: rarityColor,
+                      size: 42,
+                    ),
+                  )
+                : Icon(
+                    Icons.military_tech,
+                    color: rarityColor,
+                    size: 42,
+                  ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 38,
+            child: Center(
+              child: Text(
+                name,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  rarityColor.withOpacity(0.34),
+                  rarityColor.withOpacity(0.12),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: rarityColor.withOpacity(0.78)),
+              boxShadow: [
+                BoxShadow(
+                  color: rarityColor.withOpacity(0.12),
+                  blurRadius: 8,
+                  spreadRadius: 1,
+                ),
+              ],
+            ),
+            child: Text(
+              normalizedRarity.toUpperCase(),
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: rarityColor,
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.6,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildBadges(List<dynamic> userBadges) {
+    final badgeCards = <Widget>[];
+
+    for (final item in userBadges) {
+      if (item is! Map) continue;
+
+      final badge = item['badges'];
+      if (badge is! Map) continue;
+
+      final name = badge['name']?.toString() ?? 'Badge';
+      final rarity = badge['rarity']?.toString() ?? 'Common';
+      final imageUrl = badge['image_url']?.toString() ?? '';
+
+      badgeCards.add(
+        _buildBadgeCard(
+          name: name,
+          rarity: rarity,
+          imageUrl: imageUrl,
+        ),
+      );
+    }
+
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -651,13 +809,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Text(
-            'Unlocked badges • Admin gifted badges',
-            style: TextStyle(color: Colors.white60),
-          ),
           const SizedBox(height: 20),
-          if (userBadges.isEmpty)
+          if (badgeCards.isEmpty)
             const Center(
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 22),
@@ -692,82 +845,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             )
           else
-            Wrap(
-              spacing: 12,
-              runSpacing: 16,
-              children: userBadges.map<Widget>((item) {
-                if (item is! Map) {
-                  return const SizedBox.shrink();
-                }
-
-                final badge = item['badges'];
-
-                if (badge == null || badge is! Map) {
-                  return const SizedBox.shrink();
-                }
-
-                final name = badge['name']?.toString() ?? 'Badge';
-                final rarity =
-                    badge['rarity']?.toString() ?? 'Common';
-                final imageUrl =
-                    badge['image_url']?.toString() ?? '';
-
-                return SizedBox(
-                  width: 90,
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 76,
-                        height: 76,
-                        padding: const EdgeInsets.all(7),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF25372C),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: green.withOpacity(0.4)),
-                        ),
-                        child: imageUrl.isNotEmpty
-                            ? Image.network(
-                                imageUrl,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) =>
-                                    const Icon(
-                                  Icons.military_tech,
-                                  color: green,
-                                  size: 38,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.military_tech,
-                                color: green,
-                                size: 38,
-                              ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        name,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        rarity.toUpperCase(),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: green,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }).toList(),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: badgeCards.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 14,
+                mainAxisSpacing: 14,
+                childAspectRatio: 0.78,
+              ),
+              itemBuilder: (context, index) => badgeCards[index],
             ),
         ],
       ),
