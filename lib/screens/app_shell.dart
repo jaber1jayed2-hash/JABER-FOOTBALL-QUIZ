@@ -40,7 +40,7 @@ class _AppShellState extends State<AppShell> {
   late final List<Widget> pages = [
     const HomeScreen(),
     TournamentScreen(),
-    const OneVsOnePlaceholderScreen(),
+    const OneVsOneCreateScreen(),
     const LeaderboardScreen(),
     const ProfileScreen(),
     const ContactDeveloperScreen(),
