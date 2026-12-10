@@ -13,7 +13,7 @@ import 'nickname_screen.dart';
 import 'country_screen.dart';
 import 'profile_photo_screen.dart';
 import 'leaderboard_screen.dart';
-import 'one_vs_one_create_screen.dart';
+import 'one_vs_one_main_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -40,7 +40,7 @@ class _AppShellState extends State<AppShell> {
   late final List<Widget> pages = [
     const HomeScreen(),
     TournamentScreen(),
-    const OneVsOneCreateScreen(),
+    const OneVsOneMainScreen(),
     const LeaderboardScreen(),
     const ProfileScreen(),
     const ContactDeveloperScreen(),
