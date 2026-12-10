@@ -3,332 +3,210 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const Color appBackground = Color(0xFF090D0B);
-const Color appSurface = Color(0xFF151D18);
-const Color appGreen = Color(0xFF27D66B);
+import 'one_vs_one_create_screen.dart';
 
-class OneVsOneCreateScreen extends StatefulWidget {
-  const OneVsOneCreateScreen({super.key});
+class OneVsOneMainScreen extends StatelessWidget {
+  const OneVsOneMainScreen({super.key});
 
-  @override
-  State<OneVsOneCreateScreen> createState() =>
-      _OneVsOneCreateScreenState();
-}
+  static const Color backgroundColor = Color(0xFF090D0B);
+  static const Color surfaceColor = Color(0xFF151D18);
+  static const Color greenColor = Color(0xFF27D66B);
+  static const Color mutedColor = Color(0xFF9AA69D);
 
-class _OneVsOneCreateScreenState
-    extends State<OneVsOneCreateScreen> {
-  final supabase = Supabase.instance.client;
-
-  int questionCount = 10;
-  int secondsPerQuestion = 20;
-
-  bool creatingRoom = false;
-
-  final List<Map<String, dynamic>> modes = [
-    {
-      'id': 'general_mcq',
-      'title': 'General MCQ',
-      'subtitle': 'সাধারণ ফুটবল বিষয়ক প্রশ্ন',
-      'icon': Icons.quiz_rounded,
-    },
-    {
-      'id': 'player_quiz',
-      'title': 'Player Quiz',
-      'subtitle': 'ফুটবল খেলোয়াড় সম্পর্কিত কুইজ',
-      'icon': Icons.person_rounded,
-    },
-    {
-      'id': 'club_quiz',
-      'title': 'Club Quiz',
-      'subtitle': 'বিভিন্ন ফুটবল ক্লাব সম্পর্কিত কুইজ',
-      'icon': Icons.shield_rounded,
-    },
-    {
-      'id': 'country_quiz',
-      'title': 'Country Quiz',
-      'subtitle': 'দেশভিত্তিক ফুটবল কুইজ',
-      'icon': Icons.flag_rounded,
-    },
-    {
-      'id': 'guess_player',
-      'title': 'Guess the Player',
-      'subtitle': 'ছবি দেখে খেলোয়াড় চিনুন',
-      'icon': Icons.person_search_rounded,
-    },
-    {
-      'id': 'guess_club',
-      'title': 'Guess the Club',
-      'subtitle': 'লোগো দেখে ক্লাব চিনুন',
-      'icon': Icons.sports_soccer_rounded,
-    },
-    {
-      'id': 'guess_country',
-      'title': 'Guess the Country',
-      'subtitle': 'পতাকা দেখে দেশ চিনুন',
-      'icon': Icons.public_rounded,
-    },
-    {
-      'id': 'guess_jersey',
-      'title': 'Guess the Jersey',
-      'subtitle': 'জার্সি দেখে দল বা খেলোয়াড় চিনুন',
-      'icon': Icons.checkroom_rounded,
-    },
-    {
-      'id': 'guess_stadium',
-      'title': 'Guess the Stadium',
-      'subtitle': 'স্টেডিয়াম দেখে চিনুন',
-      'icon': Icons.stadium_rounded,
-    },
-    {
-      'id': 'guess_silhouette',
-      'title': 'Guess the Silhouette',
-      'subtitle': 'ছায়ার ছবি দেখে খেলোয়াড় চিনুন',
-      'icon': Icons.visibility_rounded,
-    },
-    {
-      'id': 'guess_clues',
-      'title': 'Guess the Clues',
-      'subtitle': 'ইঙ্গিত থেকে সঠিক উত্তর খুঁজুন',
-      'icon': Icons.lightbulb_outline_rounded,
-    },
-  ];
-
-  final Set<String> selectedModes = {};
-
-  final List<int> questionOptions = [
-    5, 10, 15, 20, 25, 30, 40, 50
-  ];
-
-  final List<int> timerOptions = [
-    10, 15, 20, 25, 30, 45, 60, 90
-  ];
-
-  Future<void> createRoom() async {
-    if (selectedModes.isEmpty) {
-      showMessage('কমপক্ষে একটি Quiz Mode নির্বাচন করুন।');
-      return;
-    }
-
-    if (creatingRoom) return;
-
-    setState(() {
-      creatingRoom = true;
-    });
-
-    try {
-      final result = await supabase.rpc(
-        'create_one_vs_one_room',
-        params: {
-          'p_question_count': questionCount,
-          'p_seconds_per_question': secondsPerQuestion,
-          'p_selected_modes': selectedModes.toList(),
-        },
-      );
-
-      final data = Map<String, dynamic>.from(result as Map);
-
-      if (data['success'] != true ||
-          data['room_code'] == null ||
-          data['room_id'] == null) {
-        throw Exception('Room তৈরি করা যায়নি।');
-      }
-
-      if (!mounted) return;
-
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => OneVsOneRoomCreatedScreen(
-            roomId: data['room_id'].toString(),
-            roomCode: data['room_code'].toString(),
-            questionCount: questionCount,
-            secondsPerQuestion: secondsPerQuestion,
-          ),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      String message = e.toString();
-
-      message = message
-          .replaceFirst('Exception: ', '')
-          .replaceFirst('PostgrestException(message: ', '');
-
-      showMessage('Room তৈরি করা যায়নি:\n$message');
-    } finally {
-      if (mounted) {
-        setState(() {
-          creatingRoom = false;
-        });
-      }
-    }
-  }
-
-  void showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: const Color(0xFF26352B),
+  void _openCreateRoom(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const OneVsOneCreateScreen(),
       ),
     );
   }
 
-  Widget sectionTitle(String title, IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 13),
-      child: Row(
-        children: [
-          Icon(icon, color: appGreen, size: 22),
-          const SizedBox(width: 9),
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 17,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Future<void> _openJoinRoom(BuildContext context) async {
+    final controller = TextEditingController();
 
-  Widget buildNumberOptions({
-    required List<int> options,
-    required int selected,
-    required ValueChanged<int> onSelected,
-    required String suffix,
-  }) {
-    return Wrap(
-      spacing: 9,
-      runSpacing: 10,
-      children: options.map((number) {
-        final active = selected == number;
+    await showDialog(
+      context: context,
+      builder: (dialogContext) {
+        bool loading = false;
 
-        return InkWell(
-          onTap: () => onSelected(number),
-          borderRadius: BorderRadius.circular(11),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 160),
-            width: 65,
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              color: active
-                  ? appGreen.withOpacity(0.16)
-                  : const Color(0xFF101813),
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(
-                color: active ? appGreen : Colors.white12,
-                width: active ? 1.5 : 1,
-              ),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  '$number',
-                  style: TextStyle(
-                    color: active ? appGreen : Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                  ),
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              backgroundColor: surfaceColor,
+              title: const Text(
+                'বন্ধুর রুমে যোগ দিন',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  suffix,
-                  style: const TextStyle(
-                    color: Colors.white54,
-                    fontSize: 9,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget buildModeCard(Map<String, dynamic> mode) {
-    final id = mode['id'] as String;
-    final isSelected = selectedModes.contains(id);
-
-    return InkWell(
-      onTap: () {
-        setState(() {
-          if (isSelected) {
-            selectedModes.remove(id);
-          } else {
-            selectedModes.add(id);
-          }
-        });
-      },
-      borderRadius: BorderRadius.circular(14),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        margin: const EdgeInsets.only(bottom: 9),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 13,
-          vertical: 13,
-        ),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? appGreen.withOpacity(0.10)
-              : appSurface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isSelected ? appGreen : Colors.white10,
-            width: isSelected ? 1.4 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 43,
-              height: 43,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? appGreen.withOpacity(0.18)
-                    : const Color(0xFF202C23),
-                borderRadius: BorderRadius.circular(11),
               ),
-              child: Icon(
-                mode['icon'] as IconData,
-                color: appGreen,
-                size: 23,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    mode['title'] as String,
+                  const Text(
+                    'আপনার বন্ধুর দেওয়া ৬ সংখ্যার Room Code লিখুন।',
+                    style: TextStyle(color: mutedColor),
+                  ),
+                  const SizedBox(height: 18),
+                  TextField(
+                    controller: controller,
+                    keyboardType: TextInputType.number,
+                    maxLength: 6,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                    ],
+                    textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 25,
+                      letterSpacing: 10,
+                      fontWeight: FontWeight.bold,
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    mode['subtitle'] as String,
-                    style: const TextStyle(
-                      color: Colors.white54,
-                      fontSize: 11,
+                    decoration: InputDecoration(
+                      counterText: '',
+                      hintText: '000000',
+                      hintStyle: const TextStyle(
+                        color: Colors.white30,
+                        letterSpacing: 8,
+                      ),
+                      filled: true,
+                      fillColor: backgroundColor,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
                 ],
               ),
+              actions: [
+                TextButton(
+                  onPressed: loading
+                      ? null
+                      : () => Navigator.pop(dialogContext),
+                  child: const Text(
+                    'CANCEL',
+                    style: TextStyle(color: mutedColor),
+                  ),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: greenColor,
+                    foregroundColor: Colors.black,
+                  ),
+                  onPressed: loading
+                      ? null
+                      : () async {
+                          final code = controller.text.trim();
+
+                          if (code.length != 6) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'সঠিক ৬ সংখ্যার Room Code লিখুন।',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+
+                          setDialogState(() => loading = true);
+
+                          try {
+                            final result = await Supabase.instance.client
+                                .rpc(
+                              'join_one_vs_one_room',
+                              params: {'p_room_code': code},
+                            );
+
+                            if (!context.mounted) return;
+
+                            if (result is Map &&
+                                result['success'] == true) {
+                              Navigator.pop(dialogContext);
+
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                    'রুমে যোগ দেওয়া সফল হয়েছে। Lobby Screen পরবর্তী ধাপে যুক্ত হবে।',
+                                  ),
+                                  duration: Duration(seconds: 4),
+                                ),
+                              );
+                            } else {
+                              setDialogState(() => loading = false);
+
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    result is Map
+                                        ? (result['message']?.toString() ??
+                                            'রুমে যোগ দেওয়া যায়নি।')
+                                        : 'রুমে যোগ দেওয়া যায়নি।',
+                                  ),
+                                ),
+                              );
+                            }
+                          } catch (error) {
+                            if (!context.mounted) return;
+
+                            setDialogState(() => loading = false);
+
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'সমস্যা হয়েছে: $error',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                  child: loading
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.black,
+                          ),
+                        )
+                      : const Text(
+                          'JOIN ROOM',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    controller.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: backgroundColor,
+      body: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: _buildHeader(context),
             ),
-            const SizedBox(width: 8),
-            Icon(
-              isSelected
-                  ? Icons.check_circle_rounded
-                  : Icons.circle_outlined,
-              color: isSelected ? appGreen : Colors.white38,
-              size: 23,
+            SliverToBoxAdapter(
+              child: _buildHero(context),
+            ),
+            SliverToBoxAdapter(
+              child: _buildActionButtons(context),
+            ),
+            SliverToBoxAdapter(
+              child: _buildHowToPlay(),
+            ),
+            const SliverToBoxAdapter(
+              child: SizedBox(height: 28),
             ),
           ],
         ),
@@ -336,530 +214,407 @@ class _OneVsOneCreateScreenState
     );
   }
 
-  Widget buildSummary() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFF10251A),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: appGreen.withOpacity(0.35),
+  Widget _buildHeader(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+      child: Row(
+        children: [
+          Container(
+            height: 43,
+            width: 43,
+            decoration: BoxDecoration(
+              color: surfaceColor,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: const Icon(
+              Icons.sports_soccer,
+              color: greenColor,
+              size: 25,
+            ),
+          ),
+          const SizedBox(width: 11),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'JABER',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 2,
+                  ),
+                ),
+                Text(
+                  'FOOTBALL QUIZ',
+                  style: TextStyle(
+                    color: greenColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 2,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            height: 43,
+            width: 43,
+            decoration: BoxDecoration(
+              color: surfaceColor,
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: Colors.white10),
+            ),
+            child: IconButton(
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Notifications পরবর্তী ধাপে যুক্ত হবে।'),
+                  ),
+                );
+              },
+              icon: const Icon(
+                Icons.notifications_none_rounded,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHero(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 17, 16, 22),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(
+            colors: [
+              Color(0xFF17291D),
+              Color(0xFF101813),
+              Color(0xFF111A14),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          border: Border.all(
+            color: greenColor.withOpacity(0.25),
+          ),
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 7,
+              ),
+              decoration: BoxDecoration(
+                color: greenColor.withOpacity(0.13),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(
+                  color: greenColor.withOpacity(0.35),
+                ),
+              ),
+              child: const Text(
+                'ONLINE MULTIPLAYER',
+                style: TextStyle(
+                  color: greenColor,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 2,
+                ),
+              ),
+            ),
+            const SizedBox(height: 17),
+            const Text(
+              '1 VS 1 BATTLE',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 30,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.5,
+              ),
+            ),
+            const SizedBox(height: 7),
+            const Text(
+              'বন্ধুকে চ্যালেঞ্জ করুন!',
+              style: TextStyle(
+                color: greenColor,
+                fontSize: 19,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 7),
+            const Text(
+              'আপনার ফুটবল জ্ঞান দিয়ে প্রমাণ করুন\nকে সেরা!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: mutedColor,
+                fontSize: 13,
+                height: 1.6,
+              ),
+            ),
+            const SizedBox(height: 25),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _playerAvatar(
+                  icon: Icons.person,
+                  label: 'YOU',
+                  color: greenColor,
+                ),
+                const SizedBox(width: 17),
+                Container(
+                  height: 48,
+                  width: 48,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.black.withOpacity(0.35),
+                    border: Border.all(
+                      color: greenColor.withOpacity(0.5),
+                    ),
+                  ),
+                  child: const Center(
+                    child: Text(
+                      'VS',
+                      style: TextStyle(
+                        color: greenColor,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 17),
+                _playerAvatar(
+                  icon: Icons.person_outline,
+                  label: 'OPPONENT',
+                  color: Colors.orangeAccent,
+                ),
+              ],
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _playerAvatar({
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    return Column(
+      children: [
+        Container(
+          height: 76,
+          width: 76,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: color.withOpacity(0.12),
+            border: Border.all(
+              color: color,
+              width: 2,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 43,
+            color: color,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          label,
+          style: TextStyle(
+            color: color,
+            fontSize: 10,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActionButtons(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: Column(
+        children: [
+          SizedBox(
+            width: double.infinity,
+            height: 57,
+            child: ElevatedButton.icon(
+              onPressed: () => _openCreateRoom(context),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: greenColor,
+                foregroundColor: Colors.black,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                ),
+              ),
+              icon: const Icon(Icons.add_circle_outline, size: 23),
+              label: const Text(
+                'CREATE ROOM',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 13),
+          SizedBox(
+            width: double.infinity,
+            height: 55,
+            child: OutlinedButton.icon(
+              onPressed: () => _openJoinRoom(context),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: greenColor,
+                side: const BorderSide(
+                  color: greenColor,
+                  width: 1.4,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(15),
+                ),
+              ),
+              icon: const Icon(Icons.login_rounded, size: 22),
+              label: const Text(
+                'JOIN ROOM',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHowToPlay() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 27, 18, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
               Icon(
-                Icons.summarize_rounded,
-                color: appGreen,
+                Icons.help_outline_rounded,
+                color: greenColor,
                 size: 21,
               ),
               SizedBox(width: 9),
               Text(
-                'MATCH SUMMARY',
+                'কীভাবে খেলবেন?',
                 style: TextStyle(
-                  color: appGreen,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1,
-                  fontSize: 13,
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 15),
-          summaryRow(
-            'Selected Quiz Modes',
-            '${selectedModes.length} টি',
+          _stepCard(
+            number: '01',
+            icon: Icons.add_box_outlined,
+            title: 'Create or Join Room',
+            description: 'রুম তৈরি করুন অথবা বন্ধুর Room Code দিয়ে যোগ দিন।',
           ),
-          summaryRow(
-            'Total Questions',
-            '$questionCount টি',
+          const SizedBox(height: 10),
+          _stepCard(
+            number: '02',
+            icon: Icons.people_outline_rounded,
+            title: 'Get Ready',
+            description: 'দুইজন খেলোয়াড় প্রস্তুত হলে ম্যাচ শুরু হবে।',
           ),
-          summaryRow(
-            'Time per Question',
-            '$secondsPerQuestion সেকেন্ড',
-          ),
-          const Divider(color: Colors.white12, height: 22),
-          const Text(
-            'নির্বাচিত Mode-গুলো থেকে প্রশ্ন মিশিয়ে ম্যাচের '
-            'মোট প্রশ্নসংখ্যা পূরণ করা হবে।',
-            style: TextStyle(
-              color: Colors.white70,
-              fontSize: 11,
-              height: 1.6,
-            ),
+          const SizedBox(height: 10),
+          _stepCard(
+            number: '03',
+            icon: Icons.emoji_events_outlined,
+            title: 'Win the Battle',
+            description: 'প্রশ্নের সঠিক উত্তর দিয়ে প্রতিপক্ষকে হারান।',
           ),
         ],
       ),
     );
   }
 
-  Widget summaryRow(String title, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+  Widget _stepCard({
+    required String number,
+    required IconData icon,
+    required String title,
+    required String description,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: surfaceColor,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.white.withOpacity(0.06)),
+      ),
       child: Row(
         children: [
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-              ),
-            ),
-          ),
           Text(
-            value,
+            number,
             style: const TextStyle(
-              color: Colors.white,
+              color: greenColor,
               fontSize: 13,
               fontWeight: FontWeight.w900,
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: appBackground,
-      appBar: AppBar(
-        backgroundColor: appBackground,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'CREATE ROOM',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1,
-            fontSize: 17,
+          const SizedBox(width: 13),
+          Container(
+            height: 42,
+            width: 42,
+            decoration: BoxDecoration(
+              color: greenColor.withOpacity(0.10),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              icon,
+              color: greenColor,
+              size: 22,
+            ),
           ),
-        ),
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(17, 8, 17, 22),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(17),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF164B2C),
-                    Color(0xFF102018),
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: appGreen.withOpacity(0.3),
-                ),
-              ),
-              child: const Row(
-                children: [
-                  Icon(
-                    Icons.sports_soccer_rounded,
-                    color: appGreen,
-                    size: 39,
-                  ),
-                  SizedBox(width: 13),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'SET UP YOUR BATTLE',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        SizedBox(height: 5),
-                        Text(
-                          'আপনার পছন্দ অনুযায়ী 1vs1 ম্যাচ তৈরি করুন।',
-                          style: TextStyle(
-                            color: Colors.white70,
-                            fontSize: 11,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 23),
-
-            sectionTitle(
-              'Question Count',
-              Icons.format_list_numbered_rounded,
-            ),
-
-            buildNumberOptions(
-              options: questionOptions,
-              selected: questionCount,
-              suffix: 'QUESTIONS',
-              onSelected: (value) {
-                setState(() => questionCount = value);
-              },
-            ),
-
-            const SizedBox(height: 25),
-
-            sectionTitle(
-              'Seconds per MCQ',
-              Icons.timer_rounded,
-            ),
-
-            buildNumberOptions(
-              options: timerOptions,
-              selected: secondsPerQuestion,
-              suffix: 'SECONDS',
-              onSelected: (value) {
-                setState(() => secondsPerQuestion = value);
-              },
-            ),
-
-            const SizedBox(height: 25),
-
-            Row(
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: sectionTitle(
-                    'Select Quiz Modes',
-                    Icons.category_rounded,
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
+                const SizedBox(height: 4),
                 Text(
-                  '${selectedModes.length}/11',
+                  description,
                   style: const TextStyle(
-                    color: appGreen,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 13,
+                    color: mutedColor,
+                    fontSize: 11,
+                    height: 1.5,
                   ),
                 ),
               ],
-            ),
-
-            const Text(
-              'এক বা একাধিক Mode নির্বাচন করতে পারবেন।',
-              style: TextStyle(
-                color: Colors.white54,
-                fontSize: 11,
-              ),
-            ),
-
-            const SizedBox(height: 13),
-
-            ...modes.map(buildModeCard),
-
-            const SizedBox(height: 14),
-
-            buildSummary(),
-
-            const SizedBox(height: 22),
-
-            SizedBox(
-              height: 55,
-              child: ElevatedButton(
-                onPressed: creatingRoom ? null : createRoom,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: appGreen,
-                  disabledBackgroundColor:
-                      appGreen.withOpacity(0.4),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  elevation: 0,
-                ),
-                child: creatingRoom
-                    ? const SizedBox(
-                        width: 23,
-                        height: 23,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.5,
-                        ),
-                      )
-                    : const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_circle_outline_rounded),
-                          SizedBox(width: 9),
-                          Text(
-                            'CREATE ROOM',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            const Text(
-              'Room তৈরি হলে আপনার বন্ধুকে Room Code পাঠাতে পারবেন।',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white38,
-                fontSize: 11,
-                height: 1.5,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// =====================================================
-// ROOM CREATED SCREEN
-// =====================================================
-
-class OneVsOneRoomCreatedScreen extends StatelessWidget {
-  final String roomId;
-  final String roomCode;
-  final int questionCount;
-  final int secondsPerQuestion;
-
-  const OneVsOneRoomCreatedScreen({
-    super.key,
-    required this.roomId,
-    required this.roomCode,
-    required this.questionCount,
-    required this.secondsPerQuestion,
-  });
-
-  Future<void> copyRoomCode(BuildContext context) async {
-    await Clipboard.setData(
-      ClipboardData(text: roomCode),
-    );
-
-    if (!context.mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Room Code কপি হয়েছে।'),
-        backgroundColor: Color(0xFF26352B),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: appBackground,
-      appBar: AppBar(
-        backgroundColor: appBackground,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        automaticallyImplyLeading: false,
-        title: const Text(
-          'ROOM CREATED',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1,
-          ),
-        ),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(22),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(23),
-              decoration: BoxDecoration(
-                color: appSurface,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: appGreen.withOpacity(0.35),
-                ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 76,
-                    height: 76,
-                    decoration: const BoxDecoration(
-                      color: appGreen,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.check_rounded,
-                      color: Colors.white,
-                      size: 43,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'YOUR ROOM IS READY!',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 21,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  const Text(
-                    'বন্ধুকে নিচের Room Code পাঠান।',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white60,
-                      fontSize: 13,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 19,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0D2818),
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(
-                        color: appGreen.withOpacity(0.5),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        const Text(
-                          'ROOM CODE',
-                          style: TextStyle(
-                            color: appGreen,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 2,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        SelectableText(
-                          roomCode,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 35,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 7,
-                          ),
-                        ),
-                        const SizedBox(height: 15),
-                        OutlinedButton.icon(
-                          onPressed: () => copyRoomCode(context),
-                          icon: const Icon(Icons.copy_rounded),
-                          label: const Text('COPY ROOM CODE'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: appGreen,
-                            side: const BorderSide(color: appGreen),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  summaryItem(
-                    Icons.quiz_rounded,
-                    'Questions',
-                    '$questionCount টি',
-                  ),
-                  summaryItem(
-                    Icons.timer_rounded,
-                    'Time per question',
-                    '$secondsPerQuestion seconds',
-                  ),
-                  summaryItem(
-                    Icons.hourglass_top_rounded,
-                    'Room Status',
-                    'Waiting for opponent',
-                  ),
-                  const SizedBox(height: 22),
-                  const Text(
-                    'বন্ধু Room Code দিয়ে Join করলে '
-                    'আপনারা Match Lobby-তে যেতে পারবেন।',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white60,
-                      fontSize: 12,
-                      height: 1.7,
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 49,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(
-                          color: Colors.white24,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      child: const Text(
-                        'BACK TO SETTINGS',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget summaryItem(
-    IconData icon,
-    String title,
-    String value,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 13),
-      child: Row(
-        children: [
-          Icon(icon, color: appGreen, size: 19),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white60,
-                fontSize: 12,
-              ),
-            ),
-          ),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
             ),
           ),
         ],
