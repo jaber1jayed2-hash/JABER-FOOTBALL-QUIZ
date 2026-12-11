@@ -1,9 +1,11 @@
 
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'one_vs_one_quiz_screen.dart';
 
 class OneVsOneLobbyScreen extends StatefulWidget {
   final String roomId;
@@ -24,32 +26,44 @@ class _OneVsOneLobbyScreenState
     extends State<OneVsOneLobbyScreen> {
   final supabase = Supabase.instance.client;
 
-  StreamSubscription? _roomSubscription;
-  StreamSubscription? _playersSubscription;
+  static const Color bg = Color(0xFF090D0B);
+  static const Color surface = Color(0xFF151D18);
+  static const Color green = Color(0xFF27D66B);
+
+  RealtimeChannel? _roomChannel;
+  RealtimeChannel? _playersChannel;
 
   Map<String, dynamic>? _room;
   List<Map<String, dynamic>> _players = [];
 
   bool _loading = true;
   bool _updatingReady = false;
+  bool _navigatedToQuiz = false;
+  bool _expiredMessageShown = false;
+
   String? _error;
 
-  static const Color bg = Color(0xFF090D0B);
-  static const Color surface = Color(0xFF151D18);
-  static const Color green = Color(0xFF27D66B);
-
-  String get currentUserId => supabase.auth.currentUser!.id;
-
-  bool get myReady {
-    final me = _players.where(
-      (p) => p['user_id'] == currentUserId,
-    );
-    return me.isNotEmpty && me.first['is_ready'] == true;
+  String get currentUserId {
+    return supabase.auth.currentUser!.id;
   }
 
-  bool get bothPlayersReady =>
-      _players.length == 2 &&
-      _players.every((p) => p['is_ready'] == true);
+  Map<String, dynamic>? get myPlayer {
+    for (final player in _players) {
+      if (player['user_id']?.toString() == currentUserId) {
+        return player;
+      }
+    }
+    return null;
+  }
+
+  bool get myReady {
+    return myPlayer?['is_ready'] == true;
+  }
+
+  bool get bothPlayersReady {
+    return _players.length == 2 &&
+        _players.every((player) => player['is_ready'] == true);
+  }
 
   @override
   void initState() {
@@ -60,8 +74,14 @@ class _OneVsOneLobbyScreenState
 
   @override
   void dispose() {
-    _roomSubscription?.cancel();
-    _playersSubscription?.cancel();
+    if (_roomChannel != null) {
+      supabase.removeChannel(_roomChannel!);
+    }
+
+    if (_playersChannel != null) {
+      supabase.removeChannel(_playersChannel!);
+    }
+
     super.dispose();
   }
 
@@ -82,78 +102,156 @@ class _OneVsOneLobbyScreenState
       if (!mounted) return;
 
       setState(() {
-        _room = room;
-        _players = List<Map<String, dynamic>>.from(players);
+        _room = Map<String, dynamic>.from(room);
+        _players = List<Map<String, dynamic>>.from(
+          players.map(
+            (item) => Map<String, dynamic>.from(item),
+          ),
+        );
         _loading = false;
+        _error = null;
       });
 
       _checkRoomStatus();
     } catch (e) {
       if (!mounted) return;
+
       setState(() {
         _loading = false;
-        _error = 'রুমের তথ্য লোড করা যায়নি।';
+        _error = 'Lobby লোড করা যায়নি: $e';
       });
     }
   }
 
   void _subscribeRealtime() {
-    _roomSubscription = supabase
-        .from('one_vs_one_rooms')
-        .stream(primaryKey: ['id'])
-        .eq('id', widget.roomId)
-        .listen((rows) {
-      if (!mounted || rows.isEmpty) return;
+    _roomChannel = supabase
+        .channel('one_vs_one_room_${widget.roomId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'one_vs_one_rooms',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: widget.roomId,
+          ),
+          callback: (payload) {
+            if (!mounted) return;
 
-      setState(() {
-        _room = rows.first;
-      });
+            final updated = payload.newRecord;
 
-      _checkRoomStatus();
-    });
+            if (updated.isNotEmpty) {
+              setState(() {
+                _room = Map<String, dynamic>.from(updated);
+              });
+              _checkRoomStatus();
+            } else {
+              _loadLobby();
+            }
+          },
+        )
+        .subscribe();
 
-    _playersSubscription = supabase
-        .from('one_vs_one_players')
-        .stream(primaryKey: ['id'])
-        .eq('room_id', widget.roomId)
-        .order('joined_at')
-        .listen((rows) {
+    _playersChannel = supabase
+        .channel('one_vs_one_players_${widget.roomId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'one_vs_one_players',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: widget.roomId,
+          ),
+          callback: (payload) {
+            _loadPlayers();
+          },
+        )
+        .subscribe();
+  }
+
+  Future<void> _loadPlayers() async {
+    try {
+      final players = await supabase
+          .from('one_vs_one_players')
+          .select()
+          .eq('room_id', widget.roomId)
+          .order('joined_at');
+
       if (!mounted) return;
 
       setState(() {
-        _players = List<Map<String, dynamic>>.from(rows);
+        _players = List<Map<String, dynamic>>.from(
+          players.map(
+            (item) => Map<String, dynamic>.from(item),
+          ),
+        );
       });
 
       _checkRoomStatus();
-    });
-  }
-
-  void _checkRoomStatus() {
-    if (!mounted || _room == null) return;
-
-    if (_room!['status'] == 'in_progress') {
-      // Quiz Screen পরবর্তী ধাপে যুক্ত করা হবে।
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('দুজন প্রস্তুত! ম্যাচ শুরু হয়েছে।'),
-        ),
-      );
-    } else if (_room!['status'] == 'expired') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('এই রুমের মেয়াদ শেষ হয়েছে।'),
-        ),
-      );
+    } catch (_) {
+      // Realtime refresh can retry on the next event.
     }
   }
 
-  Future<void> _toggleReady() async {
-    if (_updatingReady) return;
+  void _checkRoomStatus() {
+    if (!mounted || _room == null || _navigatedToQuiz) {
+      return;
+    }
 
-    setState(() => _updatingReady = true);
+    final status = _room!['status']?.toString();
+
+    if (status == 'in_progress') {
+      _openQuizScreen();
+      return;
+    }
+
+    if (status == 'expired' && !_expiredMessageShown) {
+      _expiredMessageShown = true;
+      _showMessage('এই Room-এর মেয়াদ শেষ হয়েছে।');
+    }
+
+    if (status == 'cancelled') {
+      _showMessage('এই ম্যাচটি বাতিল করা হয়েছে।');
+    }
+  }
+
+  void _openQuizScreen() {
+    if (!mounted || _navigatedToQuiz) return;
+
+    _navigatedToQuiz = true;
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => OneVsOneQuizScreen(
+          roomId: widget.roomId,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleReady() async {
+    if (_updatingReady || _room == null) return;
+
+    final status = _room!['status']?.toString();
+
+    if (status != 'lobby' && status != 'ready') {
+      _showMessage('এই Room-এ এখন READY দেওয়া যাবে না।');
+      return;
+    }
+
+    if (_players.length != 2) {
+      _showMessage('দুইজন খেলোয়াড় যুক্ত হওয়ার পর READY দিন।');
+      return;
+    }
+
+    setState(() {
+      _updatingReady = true;
+    });
 
     try {
-      await supabase.rpc(
+      final result = await supabase.rpc(
         'set_one_vs_one_ready',
         params: {
           'p_room_id': widget.roomId,
@@ -162,109 +260,380 @@ class _OneVsOneLobbyScreenState
       );
 
       if (!mounted) return;
-    } on PostgrestException catch (e) {
-      if (mounted) {
-        _showMessage('READY পরিবর্তন করা যায়নি: ${e.message}');
+
+      if (result is Map && result['success'] == false) {
+        _showMessage(
+          result['message']?.toString() ??
+              'READY আপডেট করা যায়নি।',
+        );
+      } else {
+        _showMessage(
+          myReady
+              ? 'আপনি READY দিয়েছেন!'
+              : 'আপনি READY বাতিল করেছেন।',
+        );
       }
-    } catch (_) {
+
+      await _loadLobby();
+    } catch (e) {
       if (mounted) {
-        _showMessage('সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+        _showMessage('সমস্যা হয়েছে: $e');
       }
     } finally {
       if (mounted) {
-        setState(() => _updatingReady = false);
+        setState(() {
+          _updatingReady = false;
+        });
       }
     }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+  void _copyRoomCode() {
+    Clipboard.setData(
+      ClipboardData(text: widget.roomCode),
     );
+
+    _showMessage('Room Code কপি হয়েছে!');
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: surface,
+        ),
+      );
+  }
+
+  Future<void> _leaveLobby() async {
+    final shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: surface,
+        title: const Text(
+          'Lobby থেকে বের হবেন?',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: const Text(
+          'আপনি Lobby থেকে বের হতে চান?',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('না'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(
+              'বের হন',
+              style: TextStyle(color: Colors.redAccent),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldLeave == true && mounted) {
+      Navigator.pop(context);
+    }
+  }
+
+  String _modeName(String mode) {
+    const names = {
+      'general_mcq': 'General MCQ',
+      'guess_player': 'Guess the Player',
+      'guess_club': 'Guess the Club',
+      'guess_country': 'Guess the Country',
+      'guess_jersey': 'Guess the Jersey',
+      'guess_stadium': 'Guess the Stadium',
+      'guess_silhouette': 'Guess the Silhouette',
+      'guess_clues': 'Guess by Clues',
+    };
+
+    return names[mode] ?? mode;
   }
 
   Widget _playerCard(Map<String, dynamic>? player, int number) {
-    final isMe = player?['user_id'] == currentUserId;
+    final isMe =
+        player?['user_id']?.toString() == currentUserId;
+
     final ready = player?['is_ready'] == true;
 
-    final nickname = player?['nickname']?.toString() ??
-        'অপেক্ষা করা হচ্ছে';
+    final nickname =
+        player?['nickname']?.toString() ?? 'Waiting...';
 
-    final avatar = player?['avatar_url']?.toString();
+    final avatarUrl = player?['avatar_url']?.toString();
 
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 10,
+          vertical: 18,
+        ),
+        decoration: BoxDecoration(
+          color: surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: ready ? green : Colors.white12,
+            width: ready ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            CircleAvatar(
+              radius: 35,
+              backgroundColor: Colors.white10,
+              backgroundImage:
+                  avatarUrl != null && avatarUrl.isNotEmpty
+                      ? NetworkImage(avatarUrl)
+                      : null,
+              child: avatarUrl == null || avatarUrl.isEmpty
+                  ? const Icon(
+                      Icons.person,
+                      color: Colors.white70,
+                      size: 35,
+                    )
+                  : null,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              nickname,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
+            if (isMe)
+              const Text(
+                'YOU',
+                style: TextStyle(
+                  color: green,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: ready
+                    ? green.withOpacity(0.15)
+                    : Colors.white10,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                ready ? 'READY' : 'NOT READY',
+                style: TextStyle(
+                  color: ready ? green : Colors.white54,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _roomCodeCard() {
     return Container(
-      padding: const EdgeInsets.all(18),
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: ready ? green : Colors.white12,
-          width: ready ? 1.5 : 1,
-        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: green.withOpacity(0.4)),
       ),
       child: Column(
         children: [
-          CircleAvatar(
-            radius: 35,
-            backgroundColor: green.withOpacity(0.15),
-            backgroundImage:
-                avatar != null && avatar.isNotEmpty
-                    ? NetworkImage(avatar)
-                    : null,
-            child: avatar == null || avatar.isEmpty
-                ? const Icon(
-                    Icons.person,
-                    color: green,
-                    size: 36,
-                  )
-                : null,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            nickname,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
+          const Text(
+            'ROOM CODE',
+            style: TextStyle(
+              color: Colors.white54,
+              fontSize: 11,
+              letterSpacing: 2,
               fontWeight: FontWeight.bold,
-              fontSize: 16,
             ),
           ),
-          const SizedBox(height: 5),
-          Text(
-            player == null
-                ? 'WAITING FOR PLAYER'
-                : isMe
-                    ? 'YOU'
-                    : 'OPPONENT',
-            style: const TextStyle(
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                widget.roomCode,
+                style: const TextStyle(
+                  color: green,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 6,
+                ),
+              ),
+              const SizedBox(width: 12),
+              IconButton(
+                onPressed: _copyRoomCode,
+                icon: const Icon(
+                  Icons.copy,
+                  color: Colors.white70,
+                ),
+              ),
+            ],
+          ),
+          const Text(
+            'বন্ধুকে এই কোডটি দিয়ে Join করতে বলুন',
+            style: TextStyle(
               color: Colors.white54,
-              fontSize: 10,
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _matchRules() {
+    final room = _room ?? {};
+
+    final count =
+        (room['question_count'] as num?)?.toInt() ?? 0;
+
+    final seconds =
+        (room['seconds_per_question'] as num?)?.toInt() ?? 0;
+
+    final modes = List<String>.from(
+      room['selected_modes'] ?? [],
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'MATCH RULES',
+            style: TextStyle(
+              color: green,
+              fontWeight: FontWeight.bold,
               letterSpacing: 1,
             ),
           ),
+          const SizedBox(height: 16),
+          _ruleRow(
+            Icons.quiz_outlined,
+            'Total Questions',
+            '$count',
+          ),
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 15,
-              vertical: 7,
+          _ruleRow(
+            Icons.timer_outlined,
+            'Time Per Question',
+            '$seconds Seconds',
+          ),
+          const SizedBox(height: 12),
+          _ruleRow(
+            Icons.category_outlined,
+            'Selected Modes',
+            '${modes.length}',
+          ),
+          if (modes.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: modes.map((mode) {
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: green.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    _modeName(mode),
+                    style: const TextStyle(
+                      color: green,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                );
+              }).toList(),
             ),
-            decoration: BoxDecoration(
-              color: ready
-                  ? green.withOpacity(0.15)
-                  : Colors.white10,
-              borderRadius: BorderRadius.circular(20),
-            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _ruleRow(
+    IconData icon,
+    String title,
+    String value,
+  ) {
+    return Row(
+      children: [
+        Icon(icon, color: green, size: 19),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(color: Colors.white70),
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _readyStatus() {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.people_alt_outlined,
+            color: green,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
             child: Text(
-              player == null
-                  ? 'WAITING'
-                  : ready
-                      ? 'READY'
-                      : 'NOT READY',
-              style: TextStyle(
-                color: ready ? green : Colors.white54,
-                fontWeight: FontWeight.bold,
-                fontSize: 11,
+              _players.length < 2
+                  ? 'বন্ধুর Join করার অপেক্ষায়...'
+                  : bothPlayersReady
+                      ? 'দুজনই READY! ম্যাচ শুরু হচ্ছে...'
+                      : 'দুজন খেলোয়াড় READY হলে ম্যাচ শুরু হবে।',
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 12,
               ),
             ),
           ),
@@ -273,27 +642,157 @@ class _OneVsOneLobbyScreenState
     );
   }
 
+  Widget _buildLobby() {
+    final firstPlayer =
+        _players.isNotEmpty ? _players[0] : null;
+
+    final secondPlayer =
+        _players.length > 1 ? _players[1] : null;
+
+    return RefreshIndicator(
+      color: green,
+      backgroundColor: surface,
+      onRefresh: _loadLobby,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            const Text(
+              'ONLINE 1VS1',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: green,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 2,
+              ),
+            ),
+            const SizedBox(height: 7),
+            const Text(
+              'MATCH LOBBY',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 25,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            _roomCodeCard(),
+
+            const SizedBox(height: 22),
+
+            const Text(
+              'PLAYERS',
+              style: TextStyle(
+                color: Colors.white70,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1,
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            Row(
+              children: [
+                _playerCard(firstPlayer, 1),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    'VS',
+                    style: TextStyle(
+                      color: green,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+                _playerCard(secondPlayer, 2),
+              ],
+            ),
+
+            const SizedBox(height: 22),
+
+            _readyStatus(),
+
+            const SizedBox(height: 22),
+
+            _matchRules(),
+
+            const SizedBox(height: 24),
+
+            SizedBox(
+              height: 55,
+              child: ElevatedButton(
+                onPressed: _players.length == 2 &&
+                        !_updatingReady
+                    ? _toggleReady
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor:
+                      myReady ? Colors.orangeAccent : green,
+                  foregroundColor: bg,
+                  disabledBackgroundColor: Colors.white12,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: _updatingReady
+                    ? const CircularProgressIndicator(
+                        color: bg,
+                      )
+                    : Text(
+                        myReady ? 'CANCEL READY' : 'I AM READY',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 16,
+                        ),
+                      ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            SizedBox(
+              height: 48,
+              child: OutlinedButton(
+                onPressed: _leaveLobby,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white70,
+                  side: const BorderSide(color: Colors.white24),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                ),
+                child: const Text('LEAVE LOBBY'),
+              ),
+            ),
+
+            const SizedBox(height: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final creator = _players.isNotEmpty ? _players[0] : null;
-    final opponent = _players.length > 1 ? _players[1] : null;
-
     return Scaffold(
       backgroundColor: bg,
       appBar: AppBar(
         backgroundColor: bg,
         elevation: 0,
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-        ),
+        automaticallyImplyLeading: false,
         title: const Text(
-          'ONLINE 1VS1',
+          'JABER FOOTBALL QUIZ',
           style: TextStyle(
             color: Colors.white,
+            fontSize: 15,
             fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-            fontSize: 17,
           ),
         ),
         centerTitle: true,
@@ -301,236 +800,34 @@ class _OneVsOneLobbyScreenState
       body: SafeArea(
         child: _loading
             ? const Center(
-                child: CircularProgressIndicator(color: green),
+                child: CircularProgressIndicator(
+                  color: green,
+                ),
               )
             : _error != null
                 ? Center(
-                    child: Text(
-                      _error!,
-                      style: const TextStyle(color: Colors.white),
+                    child: Padding(
+                      padding: const EdgeInsets.all(22),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                            ),
+                          ),
+                          const SizedBox(height: 15),
+                          ElevatedButton(
+                            onPressed: _loadLobby,
+                            child: const Text('RETRY'),
+                          ),
+                        ],
+                      ),
                     ),
                   )
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.all(18),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 10),
-                        const Text(
-                          'MATCH LOBBY',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: green,
-                            fontSize: 25,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 2,
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        const Text(
-                          'আপনার বন্ধুর জন্য অপেক্ষা করুন',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white60,
-                            fontSize: 13,
-                          ),
-                        ),
-                        const SizedBox(height: 25),
-
-                        Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            color: surface,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Column(
-                            children: [
-                              const Text(
-                                'ROOM CODE',
-                                style: TextStyle(
-                                  color: Colors.white54,
-                                  fontSize: 11,
-                                  letterSpacing: 2,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              SelectableText(
-                                widget.roomCode,
-                                style: const TextStyle(
-                                  color: green,
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 8,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              TextButton.icon(
-                                onPressed: () {
-                                  Clipboard.setData(
-                                    ClipboardData(
-                                      text: widget.roomCode,
-                                    ),
-                                  );
-                                  _showMessage('Room Code কপি হয়েছে।');
-                                },
-                                icon: const Icon(
-                                  Icons.copy,
-                                  size: 16,
-                                  color: green,
-                                ),
-                                label: const Text(
-                                  'COPY ROOM CODE',
-                                  style: TextStyle(color: green),
-                                ),
-                              ),
-                              const Text(
-                                'Room তৈরির ৩০ মিনিট পর মেয়াদ শেষ হবে।',
-                                style: TextStyle(
-                                  color: Colors.orangeAccent,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 25),
-
-                        Row(
-                          children: [
-                            Expanded(child: _playerCard(creator, 1)),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 9),
-                              child: Text(
-                                'VS',
-                                style: TextStyle(
-                                  color: green,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            Expanded(child: _playerCard(opponent, 2)),
-                          ],
-                        ),
-
-                        const SizedBox(height: 25),
-
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: surface,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'MATCH RULES',
-                                style: TextStyle(
-                                  color: green,
-                                  fontWeight: FontWeight.bold,
-                                  letterSpacing: 1,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              _rule(
-                                'Questions',
-                                '${_room?['question_count'] ?? '-'}',
-                              ),
-                              _rule(
-                                'Time per question',
-                                '${_room?['seconds_per_question'] ?? '-'} seconds',
-                              ),
-                              _rule(
-                                'Selected modes',
-                                (_room?['selected_modes'] as List?)
-                                        ?.join(', ') ??
-                                    '-',
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        const SizedBox(height: 25),
-
-                        SizedBox(
-                          height: 55,
-                          child: ElevatedButton(
-                            onPressed: _players.any(
-                                      (p) => p['user_id'] == currentUserId,
-                                    ) &&
-                                    _room?['status'] != 'in_progress' &&
-                                    !_updatingReady
-                                ? _toggleReady
-                                : null,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor:
-                                  myReady ? Colors.orange : green,
-                              foregroundColor: bg,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(13),
-                              ),
-                            ),
-                            child: _updatingReady
-                                ? const CircularProgressIndicator(
-                                    color: bg,
-                                  )
-                                : Text(
-                                    myReady ? 'CANCEL READY' : 'START',
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 1,
-                                    ),
-                                  ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 14),
-
-                        Text(
-                          bothPlayersReady
-                              ? 'দুজনই প্রস্তুত। ম্যাচ শুরু হচ্ছে!'
-                              : 'ম্যাচ শুরু করতে দুজনকেই START চাপতে হবে।',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white60,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                      ],
-                    ),
-                  ),
-      ),
-    );
-  }
-
-  Widget _rule(String title, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(color: Colors.white60),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
+                : _buildLobby(),
       ),
     );
   }
