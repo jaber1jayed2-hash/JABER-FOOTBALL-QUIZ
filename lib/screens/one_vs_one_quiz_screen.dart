@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class OneVsOneQuizScreen extends StatefulWidget {
@@ -30,7 +31,6 @@ class _OneVsOneQuizScreenState
   int currentIndex = 0;
   int remainingSeconds = 0;
   int questionTime = 20;
-
   int totalPoints = 0;
   int lastQuestionPoints = 0;
 
@@ -44,11 +44,9 @@ class _OneVsOneQuizScreenState
   Timer? _timer;
 
   Map<String, dynamic>? get currentQuestion {
-    if (questions.isEmpty ||
-        currentIndex >= questions.length) {
+    if (questions.isEmpty || currentIndex >= questions.length) {
       return null;
     }
-
     return questions[currentIndex];
   }
 
@@ -64,7 +62,6 @@ class _OneVsOneQuizScreenState
     super.dispose();
   }
 
-  // Load room time and match questions.
   Future<void> _loadQuestions() async {
     try {
       final room = await supabase
@@ -78,13 +75,15 @@ class _OneVsOneQuizScreenState
       }
 
       final configuredTime =
-          (room['seconds_per_question'] as num?)?.toInt() ?? 20;
+          (room['seconds_per_question'] as num?)?.toInt() ?? 0;
+
+      if (configuredTime <= 0) {
+        throw Exception('ম্যাচের সময় নির্ধারণ করা নেই।');
+      }
 
       final result = await supabase.rpc(
         'get_one_vs_one_match_questions',
-        params: {
-          'p_room_id': widget.roomId,
-        },
+        params: {'p_room_id': widget.roomId},
       );
 
       final loaded = List<Map<String, dynamic>>.from(
@@ -96,15 +95,13 @@ class _OneVsOneQuizScreenState
       if (!mounted) return;
 
       if (loaded.isEmpty) {
-        setState(() {
-          loading = false;
-        });
+        setState(() => loading = false);
         _showMessage('এই ম্যাচে কোনো প্রশ্ন পাওয়া যায়নি।');
         return;
       }
 
       setState(() {
-        questionTime = configuredTime > 0 ? configuredTime : 20;
+        questionTime = configuredTime;
         questions = loaded;
         loading = false;
       });
@@ -113,15 +110,11 @@ class _OneVsOneQuizScreenState
     } catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        loading = false;
-      });
-
+      setState(() => loading = false);
       _showMessage('প্রশ্ন লোড করা যায়নি: $e');
     }
   }
 
-  // Start timer using the time selected in Create Room.
   void _startTimer() {
     _timer?.cancel();
 
@@ -162,7 +155,6 @@ class _OneVsOneQuizScreenState
     });
   }
 
-  // Submit answer through secure Supabase RPC.
   Future<void> _submitAnswer(String? option) async {
     if (answered || submitting || finished) return;
 
@@ -183,14 +175,12 @@ class _OneVsOneQuizScreenState
         'submit_one_vs_one_answer',
         params: {
           'p_room_id': widget.roomId,
-          'p_question_id':
-              question['question_id'].toString(),
+          'p_question_id': question['question_id'].toString(),
           'p_selected_option': option ?? '',
         },
       );
 
-      final response =
-          Map<String, dynamic>.from(result as Map);
+      final response = Map<String, dynamic>.from(result as Map);
 
       if (response['success'] != true) {
         throw Exception(
@@ -218,10 +208,12 @@ class _OneVsOneQuizScreenState
       });
 
       _showMessage('উত্তর জমা হয়নি: $e');
+
+      // Allow retry after a temporary network/RPC error.
+      _startTimer();
     }
   }
 
-  // Move to next question.
   void _nextQuestion() {
     if (!answered || finished) return;
 
@@ -241,7 +233,6 @@ class _OneVsOneQuizScreenState
     _startTimer();
   }
 
-  // Navigate to result screen after all questions.
   void _finishQuiz() {
     if (finished) return;
 
@@ -256,8 +247,6 @@ class _OneVsOneQuizScreenState
       MaterialPageRoute(
         builder: (_) => OneVsOneQuizCompleteScreen(
           roomId: widget.roomId,
-          totalPoints: totalPoints,
-          totalQuestions: questions.length,
         ),
       ),
     );
@@ -343,10 +332,7 @@ class _OneVsOneQuizScreenState
               ),
             ),
             if (isSelected)
-              const Icon(
-                Icons.check_circle,
-                color: green,
-              ),
+              const Icon(Icons.check_circle, color: green),
           ],
         ),
       ),
@@ -420,7 +406,6 @@ class _OneVsOneQuizScreenState
   Widget _quizBody(Map<String, dynamic> question) {
     final options = _getOptions(question['options']);
     final imageUrl = question['image_url']?.toString();
-
     final progress = (currentIndex + 1) / questions.length;
 
     return SingleChildScrollView(
@@ -448,9 +433,7 @@ class _OneVsOneQuizScreenState
               ),
             ],
           ),
-
           const SizedBox(height: 14),
-
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: LinearProgressIndicator(
@@ -460,9 +443,7 @@ class _OneVsOneQuizScreenState
               valueColor: const AlwaysStoppedAnimation(green),
             ),
           ),
-
           const SizedBox(height: 22),
-
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -500,9 +481,7 @@ class _OneVsOneQuizScreenState
               ],
             ),
           ),
-
           const SizedBox(height: 22),
-
           if (imageUrl != null && imageUrl.isNotEmpty)
             ClipRRect(
               borderRadius: BorderRadius.circular(15),
@@ -515,10 +494,8 @@ class _OneVsOneQuizScreenState
                     const SizedBox.shrink(),
               ),
             ),
-
           if (imageUrl != null && imageUrl.isNotEmpty)
             const SizedBox(height: 18),
-
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -536,11 +513,8 @@ class _OneVsOneQuizScreenState
               ),
             ),
           ),
-
           const SizedBox(height: 20),
-
           ...options.map(_optionCard),
-
           if (!answered) ...[
             const SizedBox(height: 8),
             SizedBox(
@@ -569,7 +543,6 @@ class _OneVsOneQuizScreenState
               ),
             ),
           ],
-
           if (answered) ...[
             const SizedBox(height: 10),
             Container(
@@ -617,111 +590,498 @@ class _OneVsOneQuizScreenState
   }
 }
 
-// Temporary completion screen.
-// Full two-player match result will be connected in the next step.
+// --------------------------------------------------
+// TWO PLAYER RESULT SCREEN
+// --------------------------------------------------
 
-class OneVsOneQuizCompleteScreen extends StatelessWidget {
+class OneVsOneQuizCompleteScreen extends StatefulWidget {
   final String roomId;
-  final int totalPoints;
-  final int totalQuestions;
 
   const OneVsOneQuizCompleteScreen({
     super.key,
     required this.roomId,
-    required this.totalPoints,
-    required this.totalQuestions,
   });
 
+  @override
+  State<OneVsOneQuizCompleteScreen> createState() =>
+      _OneVsOneQuizCompleteScreenState();
+}
+
+class _OneVsOneQuizCompleteScreenState
+    extends State<OneVsOneQuizCompleteScreen> {
+  final supabase = Supabase.instance.client;
+
   static const Color bg = Color(0xFF090D0B);
+  static const Color surface = Color(0xFF151D18);
   static const Color green = Color(0xFF27D66B);
 
+  Timer? _pollTimer;
+
+  Map<String, dynamic>? result;
+  bool loading = true;
+  bool checking = false;
+  String? error;
+
+  String get currentUserId => supabase.auth.currentUser!.id;
+
+  bool get matchCompleted =>
+      result?['result_status'] == 'completed' ||
+      result?['result_status'] == 'draw';
+
+  List<Map<String, dynamic>> get players {
+    final raw = result?['players'];
+
+    if (raw is! List) return [];
+
+    return raw
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList();
+  }
+
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: bg,
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(25),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(
-                  Icons.emoji_events,
-                  color: green,
-                  size: 85,
-                ),
-                const SizedBox(height: 22),
-                const Text(
-                  'QUIZ COMPLETED',
-                  style: TextStyle(
-                    color: green,
-                    fontSize: 25,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                _resultRow('Total Questions', '$totalQuestions'),
-                _resultRow('Your Points', '$totalPoints'),
-                const SizedBox(height: 30),
-                const Text(
-                  'আপনার উত্তর জমা হয়েছে। '
-                  'প্রতিপক্ষের ফলাফলের জন্য অপেক্ষা করুন।',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white70,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 28),
-                SizedBox(
-                  width: double.infinity,
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      Navigator.popUntil(
-                        context,
-                        (route) => route.isFirst,
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: green,
-                      foregroundColor: bg,
-                    ),
-                    child: const Text(
-                      'BACK TO HOME',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+  void initState() {
+    super.initState();
+    _loadResult();
+    _pollTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) => _loadResult(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadResult() async {
+    if (checking || matchCompleted) return;
+
+    checking = true;
+
+    try {
+      final response = await supabase.rpc(
+        'get_one_vs_one_match_result',
+        params: {'p_room_id': widget.roomId},
+      );
+
+      final data = Map<String, dynamic>.from(response as Map);
+
+      if (!mounted) return;
+
+      setState(() {
+        result = data;
+        loading = false;
+        error = null;
+      });
+
+      if (matchCompleted) {
+        _pollTimer?.cancel();
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        loading = false;
+        error = e.toString();
+      });
+    } finally {
+      checking = false;
+    }
+  }
+
+  Map<String, dynamic>? get myResult {
+    for (final player in players) {
+      if (player['user_id']?.toString() == currentUserId) {
+        return player;
+      }
+    }
+    return null;
+  }
+
+  Map<String, dynamic>? get opponentResult {
+    for (final player in players) {
+      if (player['user_id']?.toString() != currentUserId) {
+        return player;
+      }
+    }
+    return null;
+  }
+
+  String get outcome {
+    if (!matchCompleted) return 'WAITING';
+
+    if (result?['result_status'] == 'draw') {
+      return 'DRAW';
+    }
+
+    if (result?['winner_user_id']?.toString() == currentUserId) {
+      return 'VICTORY';
+    }
+
+    return 'DEFEAT';
+  }
+
+  Future<void> _copyResult() async {
+    final me = myResult;
+    final opponent = opponentResult;
+
+    if (me == null || opponent == null) return;
+
+    final text = [
+      'JABER FOOTBALL QUIZ - 1VS1 RESULT',
+      '',
+      '${me['nickname']}: ${me['total_points']} points',
+      '${opponent['nickname']}: ${opponent['total_points']} points',
+      '',
+      'Result: $outcome',
+    ].join('\n');
+
+    await Clipboard.setData(ClipboardData(text: text));
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Result কপি হয়েছে! এখন Share করতে পারবেন।'),
       ),
     );
   }
 
-  Widget _resultRow(String title, String value) {
+  Widget _statRow(String title, dynamic myValue, dynamic opponentValue) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            title,
-            style: const TextStyle(color: Colors.white60),
+          Expanded(
+            child: Text(
+              '$myValue',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
           ),
+          Expanded(
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white54,
+                fontSize: 12,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              '$opponentValue',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _playerHeader(Map<String, dynamic>? player) {
+    final nickname =
+        player?['nickname']?.toString() ?? 'Player';
+
+    final avatar = player?['avatar_url']?.toString();
+
+    final points =
+        (player?['total_points'] as num?)?.toInt() ?? 0;
+
+    return Expanded(
+      child: Column(
+        children: [
+          CircleAvatar(
+            radius: 36,
+            backgroundColor: Colors.white10,
+            backgroundImage:
+                avatar != null && avatar.isNotEmpty
+                    ? NetworkImage(avatar)
+                    : null,
+            child: avatar == null || avatar.isEmpty
+                ? const Icon(
+                    Icons.person,
+                    color: Colors.white70,
+                    size: 35,
+                  )
+                : null,
+          ),
+          const SizedBox(height: 10),
           Text(
-            value,
+            nickname,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.bold,
             ),
           ),
+          const SizedBox(height: 7),
+          Text(
+            '$points PTS',
+            style: const TextStyle(
+              color: green,
+              fontSize: 19,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _waitingScreen() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(25),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.hourglass_top_rounded,
+              color: green,
+              size: 75,
+            ),
+            const SizedBox(height: 22),
+            const Text(
+              'WAITING FOR OPPONENT',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: green,
+                fontSize: 21,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 15),
+            const Text(
+              'আপনার সব উত্তর জমা হয়েছে। '
+              'প্রতিপক্ষের ম্যাচ শেষ হওয়ার অপেক্ষা করুন।\n\n'
+              'প্রতিপক্ষ শেষ করলেই ফলাফল স্বয়ংক্রিয়ভাবে দেখানো হবে।',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white70,
+                height: 1.6,
+              ),
+            ),
+            const SizedBox(height: 25),
+            const CircularProgressIndicator(color: green),
+            const SizedBox(height: 20),
+            TextButton(
+              onPressed: _loadResult,
+              child: const Text(
+                'CHECK RESULT',
+                style: TextStyle(color: green),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _resultBody() {
+    final me = myResult;
+    final opponent = opponentResult;
+
+    if (me == null || opponent == null) {
+      return const Center(
+        child: Text(
+          'খেলোয়াড়ের ফলাফল পাওয়া যায়নি।',
+          style: TextStyle(color: Colors.white70),
+        ),
+      );
+    }
+
+    final totalQuestions =
+        (result?['total_questions'] as num?)?.toInt() ?? 0;
+
+    final isDraw = outcome == 'DRAW';
+    final isWinner = outcome == 'VICTORY';
+
+    final headline = isDraw
+        ? 'MATCH DRAW'
+        : isWinner
+            ? 'YOU WIN!'
+            : 'YOU LOST';
+
+    final headlineColor =
+        isDraw ? Colors.orangeAccent : green;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        children: [
+          const SizedBox(height: 10),
+          const Icon(
+            Icons.emoji_events,
+            color: green,
+            size: 75,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            headline,
+            style: TextStyle(
+              color: headlineColor,
+              fontSize: 29,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'MATCH COMPLETED • $totalQuestions QUESTIONS',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white54,
+              fontSize: 11,
+              letterSpacing: 1,
+            ),
+          ),
+          const SizedBox(height: 28),
+
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: green.withOpacity(0.3)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    _playerHeader(me),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Text(
+                        'VS',
+                        style: TextStyle(
+                          color: green,
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    _playerHeader(opponent),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                const Divider(color: Colors.white12),
+                const SizedBox(height: 8),
+                _statRow(
+                  'TOTAL POINTS',
+                  me['total_points'] ?? 0,
+                  opponent['total_points'] ?? 0,
+                ),
+                _statRow(
+                  'CORRECT',
+                  me['correct_answers'] ?? 0,
+                  opponent['correct_answers'] ?? 0,
+                ),
+                _statRow(
+                  'WRONG',
+                  me['wrong_answers'] ?? 0,
+                  opponent['wrong_answers'] ?? 0,
+                ),
+                _statRow(
+                  'SKIPPED',
+                  me['skipped_answers'] ?? 0,
+                  opponent['skipped_answers'] ?? 0,
+                ),
+                _statRow(
+                  'ANSWERED',
+                  me['total_answered'] ?? 0,
+                  opponent['total_answered'] ?? 0,
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 25),
+
+          SizedBox(
+            width: double.infinity,
+            height: 52,
+            child: ElevatedButton.icon(
+              onPressed: _copyResult,
+              icon: const Icon(Icons.share),
+              label: const Text(
+                'SHARE RESULT',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: green,
+                foregroundColor: bg,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          SizedBox(
+            width: double.infinity,
+            height: 50,
+            child: OutlinedButton(
+              onPressed: () {
+                Navigator.popUntil(
+                  context,
+                  (route) => route.isFirst,
+                );
+              },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white24),
+              ),
+              child: const Text(
+                'BACK TO HOME',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: bg,
+      appBar: AppBar(
+        backgroundColor: bg,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        title: const Text(
+          '1VS1 MATCH RESULT',
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+          ),
+        ),
+        centerTitle: true,
+      ),
+      body: SafeArea(
+        child: loading
+            ? const Center(
+                child: CircularProgressIndicator(color: green),
+              )
+            : matchCompleted
+                ? _resultBody()
+                : _waitingScreen(),
       ),
     );
   }
