@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -27,7 +28,7 @@ class _OneVsOneQuizScreenState
   static const Color surface = Color(0xFF151D18);
   static const Color green = Color(0xFF27D66B);
 
-  List> questions = [];
+  List<Map<String, dynamic>> questions = [];
 
   int currentIndex = 0;
   int remainingSeconds = 0;
@@ -87,7 +88,7 @@ class _OneVsOneQuizScreenState
         params: {'p_room_id': widget.roomId},
       );
 
-      final loaded = List>.from(
+      final loaded = List<Map<String, dynamic>>.from(
         (result as List).map(
           (item) => Map<String, dynamic>.from(item),
         ),
@@ -635,7 +636,7 @@ class _OneVsOneQuizCompleteScreenState
       result?['result_status'] == 'completed' ||
       result?['result_status'] == 'draw';
 
-  List> get players {
+  List<Map<String, dynamic>> get players {
     final raw = result?['players'];
 
     if (raw is! List) return [];
