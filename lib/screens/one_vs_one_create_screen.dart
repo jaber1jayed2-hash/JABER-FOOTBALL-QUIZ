@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'one_vs_one_lobby_screen.dart';
 
 class OneVsOneCreateScreen extends StatefulWidget {
   const OneVsOneCreateScreen({super.key});
@@ -105,11 +106,24 @@ class _OneVsOneCreateScreenState extends State<OneVsOneCreateScreen> {
         final roomCode = response['room_code']?.toString() ?? '';
         final roomId = response['room_id']?.toString() ?? '';
 
+        if (roomId.isEmpty || roomCode.isEmpty) {
+          setState(() => isCreating = false);
+          _showMessage(
+            'রুম তৈরি হয়েছে, কিন্তু Room তথ্য পাওয়া যায়নি।',
+          );
+          return;
+        }
+
         setState(() => isCreating = false);
 
-        _showRoomCreatedDialog(
-          roomCode: roomCode,
-          roomId: roomId,
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => OneVsOneLobbyScreen(
+              roomId: roomId,
+              roomCode: roomCode,
+            ),
+          ),
         );
       } else {
         setState(() => isCreating = false);
@@ -137,120 +151,6 @@ class _OneVsOneCreateScreenState extends State<OneVsOneCreateScreen> {
         content: Text(message),
         backgroundColor: const Color(0xFF26352B),
       ),
-    );
-  }
-
-  void _showRoomCreatedDialog({
-    required String roomCode,
-    required String roomId,
-  }) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        return AlertDialog(
-          backgroundColor: surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          title: const Column(
-            children: [
-              Icon(
-                Icons.check_circle,
-                color: green,
-                size: 48,
-              ),
-              SizedBox(height: 12),
-              Text(
-                'ROOM CREATED!',
-                style: TextStyle(
-                  color: green,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 19,
-                ),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'আপনার Room Code বন্ধুর সঙ্গে শেয়ার করুন।',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  vertical: 18,
-                ),
-                decoration: BoxDecoration(
-                  color: background,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: green.withOpacity(0.5),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    const Text(
-                      'ROOM CODE',
-                      style: TextStyle(
-                        color: muted,
-                        fontSize: 11,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SelectableText(
-                      roomCode,
-                      style: const TextStyle(
-                        color: green,
-                        fontSize: 31,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 7,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'পরবর্তী ধাপে Match Lobby যুক্ত করা হবে।',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: muted,
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-          actionsAlignment: MainAxisAlignment.center,
-          actions: [
-            TextButton.icon(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                Navigator.pop(context);
-              },
-              icon: const Icon(
-                Icons.check,
-                color: green,
-              ),
-              label: const Text(
-                'DONE',
-                style: TextStyle(
-                  color: green,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
     );
   }
 
