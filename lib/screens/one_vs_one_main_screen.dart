@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'one_vs_one_create_screen.dart';
+import 'one_vs_one_lobby_screen.dart';
 
 class OneVsOneMainScreen extends StatelessWidget {
   const OneVsOneMainScreen({super.key});
@@ -114,8 +115,8 @@ class OneVsOneMainScreen extends StatelessWidget {
                           setDialogState(() => loading = true);
 
                           try {
-                            final result = await Supabase.instance.client
-                                .rpc(
+                            final result =
+                                await Supabase.instance.client.rpc(
                               'join_one_vs_one_room',
                               params: {'p_room_code': code},
                             );
@@ -124,14 +125,33 @@ class OneVsOneMainScreen extends StatelessWidget {
 
                             if (result is Map &&
                                 result['success'] == true) {
+                              final roomId =
+                                  result['room_id']?.toString() ?? '';
+                              final roomCode =
+                                  result['room_code']?.toString() ?? code;
+
+                              if (roomId.isEmpty) {
+                                setDialogState(() => loading = false);
+
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text(
+                                      'রুমে যোগ হয়েছে, কিন্তু Room ID পাওয়া যায়নি।',
+                                    ),
+                                  ),
+                                );
+                                return;
+                              }
+
                               Navigator.pop(dialogContext);
 
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'রুমে যোগ দেওয়া সফল হয়েছে। Lobby Screen পরবর্তী ধাপে যুক্ত হবে।',
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => OneVsOneLobbyScreen(
+                                    roomId: roomId,
+                                    roomCode: roomCode,
                                   ),
-                                  duration: Duration(seconds: 4),
                                 ),
                               );
                             } else {
@@ -271,7 +291,9 @@ class OneVsOneMainScreen extends StatelessWidget {
               onPressed: () {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('Notifications পরবর্তী ধাপে যুক্ত হবে।'),
+                    content: Text(
+                      'Notifications পরবর্তী ধাপে যুক্ত হবে।',
+                    ),
                   ),
                 );
               },
@@ -534,21 +556,24 @@ class OneVsOneMainScreen extends StatelessWidget {
             number: '01',
             icon: Icons.add_box_outlined,
             title: 'Create or Join Room',
-            description: 'রুম তৈরি করুন অথবা বন্ধুর Room Code দিয়ে যোগ দিন।',
+            description:
+                'রুম তৈরি করুন অথবা বন্ধুর Room Code দিয়ে যোগ দিন।',
           ),
           const SizedBox(height: 10),
           _stepCard(
             number: '02',
             icon: Icons.people_outline_rounded,
             title: 'Get Ready',
-            description: 'দুইজন খেলোয়াড় প্রস্তুত হলে ম্যাচ শুরু হবে।',
+            description:
+                'দুইজন খেলোয়াড় প্রস্তুত হলে ম্যাচ শুরু হবে।',
           ),
           const SizedBox(height: 10),
           _stepCard(
             number: '03',
             icon: Icons.emoji_events_outlined,
             title: 'Win the Battle',
-            description: 'প্রশ্নের সঠিক উত্তর দিয়ে প্রতিপক্ষকে হারান।',
+            description:
+                'প্রশ্নের সঠিক উত্তর দিয়ে প্রতিপক্ষকে হারান।',
           ),
         ],
       ),
@@ -566,7 +591,9 @@ class OneVsOneMainScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: surfaceColor,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.white.withOpacity(0.06)),
+        border: Border.all(
+          color: Colors.white.withOpacity(0.06),
+        ),
       ),
       child: Row(
         children: [
