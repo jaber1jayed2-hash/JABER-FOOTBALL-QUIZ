@@ -1,9 +1,10 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'one_vs_one_lobby_screen.dart';
 
 class OneVsOneQuizScreen extends StatefulWidget {
   final String roomId;
@@ -26,7 +27,7 @@ class _OneVsOneQuizScreenState
   static const Color surface = Color(0xFF151D18);
   static const Color green = Color(0xFF27D66B);
 
-  List<Map<String, dynamic>> questions = [];
+  List> questions = [];
 
   int currentIndex = 0;
   int remainingSeconds = 0;
@@ -86,7 +87,7 @@ class _OneVsOneQuizScreenState
         params: {'p_room_id': widget.roomId},
       );
 
-      final loaded = List<Map<String, dynamic>>.from(
+      final loaded = List>.from(
         (result as List).map(
           (item) => Map<String, dynamic>.from(item),
         ),
@@ -616,11 +617,17 @@ class _OneVsOneQuizCompleteScreenState
   static const Color green = Color(0xFF27D66B);
 
   Timer? _pollTimer;
+  Timer? _rematchTimer;
 
   Map<String, dynamic>? result;
   bool loading = true;
   bool checking = false;
   String? error;
+
+  bool rematchRequested = false;
+  bool rematchLoading = false;
+  bool rematchNavigating = false;
+  String? rematchMessage;
 
   String get currentUserId => supabase.auth.currentUser!.id;
 
@@ -628,7 +635,7 @@ class _OneVsOneQuizCompleteScreenState
       result?['result_status'] == 'completed' ||
       result?['result_status'] == 'draw';
 
-  List<Map<String, dynamic>> get players {
+  List> get players {
     final raw = result?['players'];
 
     if (raw is! List) return [];
@@ -651,6 +658,7 @@ class _OneVsOneQuizCompleteScreenState
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _rematchTimer?.cancel();
     super.dispose();
   }
 
@@ -720,6 +728,95 @@ class _OneVsOneQuizCompleteScreenState
     }
 
     return 'DEFEAT';
+  }
+
+  Future<void> _requestRematch({bool isAutomaticCheck = false}) async {
+    if (!matchCompleted || rematchNavigating || rematchLoading) return;
+
+    if (!isAutomaticCheck && !rematchRequested) {
+      setState(() {
+        rematchLoading = true;
+        rematchMessage = null;
+      });
+    } else {
+      rematchLoading = true;
+    }
+
+    try {
+      final response = await supabase.rpc(
+        'request_one_vs_one_rematch',
+        params: {'p_room_id': widget.roomId},
+      );
+
+      final data = Map<String, dynamic>.from(response as Map);
+      if (!mounted) return;
+
+      final status = data['status']?.toString();
+
+      if (status == 'created') {
+        final newRoomId = data['new_room_id']?.toString();
+        final newRoomCode = data['new_room_code']?.toString();
+
+        if (newRoomId == null || newRoomId.isEmpty ||
+            newRoomCode == null || newRoomCode.isEmpty) {
+          throw Exception('নতুন Room-এর তথ্য পাওয়া যায়নি।');
+        }
+
+        _rematchTimer?.cancel();
+
+        setState(() {
+          rematchRequested = true;
+          rematchLoading = false;
+          rematchNavigating = true;
+          rematchMessage = 'দুজনেই রাজি হয়েছেন! নতুন ম্যাচ তৈরি হয়েছে।';
+        });
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => OneVsOneLobbyScreen(
+              roomId: newRoomId,
+              roomCode: newRoomCode,
+            ),
+          ),
+        );
+        return;
+      }
+
+      if (status == 'waiting') {
+        setState(() {
+          rematchRequested = true;
+          rematchLoading = false;
+          rematchMessage =
+              'আপনার সম্মতি সংরক্ষিত হয়েছে। প্রতিপক্ষ PLAY AGAIN চাপলে নতুন ম্যাচ শুরু হবে।';
+        });
+
+        _rematchTimer ??= Timer.periodic(
+          const Duration(seconds: 4),
+          (_) => _requestRematch(isAutomaticCheck: true),
+        );
+        return;
+      }
+
+      throw Exception(
+        data['message']?.toString() ?? 'Rematch অনুরোধ সম্পন্ন করা যায়নি।',
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        rematchLoading = false;
+        rematchMessage = 'সমস্যা হয়েছে: $e';
+      });
+
+      if (!isAutomaticCheck) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Rematch শুরু করা যায়নি: $e')),
+        );
+      }
+    } finally {
+      rematchLoading = false;
+    }
   }
 
   Future<void> _copyResult() async {
@@ -1009,6 +1106,65 @@ class _OneVsOneQuizCompleteScreenState
           ),
 
           const SizedBox(height: 25),
+
+          SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: ElevatedButton(
+              onPressed: rematchRequested || rematchLoading
+                  ? null
+                  : _requestRematch,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: green,
+                foregroundColor: bg,
+                disabledBackgroundColor: green.withOpacity(0.35),
+                disabledForegroundColor: bg.withOpacity(0.7),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(13),
+                ),
+              ),
+              child: rematchLoading
+                  ? const SizedBox(
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(
+                        color: bg,
+                        strokeWidth: 2.5,
+                      ),
+                    )
+                  : Text(
+                      rematchRequested ? 'WAITING FOR OPPONENT' : 'PLAY AGAIN',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
+                    ),
+            ),
+          ),
+
+          if (rematchMessage != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: green.withOpacity(0.25)),
+              ),
+              child: Text(
+                rematchMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  height: 1.5,
+                  fontSize: 12,
+                ),
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 14),
 
           SizedBox(
             width: double.infinity,
