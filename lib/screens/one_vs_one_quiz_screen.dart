@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -262,16 +261,44 @@ class _OneVsOneQuizScreenState
     );
   }
 
+  // Supports both Supabase JSONB formats:
+  // Array:  ["Option 1", "Option 2", "Option 3", "Option 4"]
+  // Object: {"A": "Option 1", "B": "Option 2", ...}
   List<String> _getOptions(dynamic rawOptions) {
-    if (rawOptions is! Map) return [];
-
     final options = <String>[];
+    const keys = ['A', 'B', 'C', 'D'];
 
-    for (final key in ['A', 'B', 'C', 'D']) {
-      final value = rawOptions[key];
+    // Array format
+    if (rawOptions is List) {
+      for (var i = 0; i < rawOptions.length && i < keys.length; i++) {
+        final value = rawOptions[i];
 
-      if (value != null) {
-        options.add('$key. $value');
+        if (value == null) continue;
+
+        final text = value.toString().trim();
+
+        if (text.isEmpty) continue;
+
+        options.add('${keys[i]}. $text');
+      }
+
+      return options;
+    }
+
+    // Object format
+    if (rawOptions is Map) {
+      for (final key in keys) {
+        final dynamic value = rawOptions[key] ??
+            rawOptions[key.toLowerCase()] ??
+            rawOptions[key.toUpperCase()];
+
+        if (value == null) continue;
+
+        final text = value.toString().trim();
+
+        if (text.isEmpty) continue;
+
+        options.add('$key. $text');
       }
     }
 
