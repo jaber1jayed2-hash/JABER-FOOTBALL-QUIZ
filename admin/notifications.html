@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="bn">
 <head>
@@ -65,9 +66,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
  background:#0d1510;border:1px solid #304536;
  padding:13px;border-radius:9px;margin:10px 0
 }
-.meta{font-size:12px;color:#9eafa3;margin-top:7px}
+.meta{font-size:12px;color:#9eafa3;margin-top:7px;line-height:1.7}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .actions button{flex:1}
+.progress{
+ height:7px;background:#26382c;border-radius:20px;
+ overflow:hidden;margin-top:12px
+}
+.progress-bar{
+ height:100%;width:0;background:#27d66b;
+ transition:width .2s
+}
 @media(max-width:600px){
  body{padding:9px}
  h1{font-size:21px}
@@ -145,9 +154,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
            placeholder="আপনার Notification Message লিখুন..."></textarea>
 
  <div class="note">
-  <strong>মনে রাখবেন:</strong> SEND NOTIFICATION চাপলে নির্বাচিত ব্যবহারকারীদের
-  Notification রেকর্ড তৈরি হবে। Android Notification Bar-এ Push পাঠানোর জন্য
-  নিরাপদ Server-side FCM সংযোগ আলাদাভাবে সেটআপ করতে হবে।
+  <strong>মনে রাখবেন:</strong>
+  SEND NOTIFICATION চাপলে নির্বাচিত ব্যবহারকারীদের Notification রেকর্ড তৈরি হবে।
+  Android Notification Bar-এ Push পাঠানোর জন্য নিরাপদ Server-side FCM সংযোগ
+  পরবর্তী Backend ধাপে যুক্ত করা হবে।
+ </div>
+
+ <div id="sendProgress" class="hidden">
+  <p id="progressText">প্রস্তুতি চলছে...</p>
+  <div class="progress">
+   <div id="progressBar" class="progress-bar"></div>
+  </div>
  </div>
 
  <div class="actions">
@@ -188,6 +205,9 @@ const db=window.supabase.createClient(
 
 const $=id=>document.getElementById(id);
 
+const PAGE_SIZE=500;
+const INSERT_BATCH_SIZE=300;
+
 let currentUser=null;
 let users=[];
 let tournaments=[];
@@ -199,6 +219,10 @@ function showMessage(text,type="success"){
  box.className=type;
  box.style.display="block";
  box.scrollIntoView({behavior:"smooth",block:"center"});
+}
+
+function hideMessage(){
+ $("message").style.display="none";
 }
 
 function escapeHTML(value){
@@ -213,16 +237,58 @@ function escapeHTML(value){
 
 function dateText(value){
  if(!value)return "তারিখ নেই";
- return new Date(value).toLocaleString("bn-BD",{
+
+ const date=new Date(value);
+
+ if(Number.isNaN(date.getTime()))return "তারিখ নেই";
+
+ return date.toLocaleString("bn-BD",{
   dateStyle:"medium",
   timeStyle:"short"
  });
+}
+
+/* PROGRESS */
+function setProgress(text,percent){
+ $("sendProgress").classList.remove("hidden");
+ $("progressText").textContent=text;
+ $("progressBar").style.width=Math.max(0,Math.min(100,percent))+"%";
+}
+
+function hideProgress(){
+ $("sendProgress").classList.add("hidden");
+ $("progressBar").style.width="0";
+}
+
+/* PAGINATION HELPER */
+async function fetchAllRows(queryBuilder){
+ let allRows=[];
+ let from=0;
+
+ while(true){
+  const {data,error}=await queryBuilder.range(
+   from,
+   from+PAGE_SIZE-1
+  );
+
+  if(error)throw error;
+
+  const rows=data||[];
+  allRows=allRows.concat(rows);
+
+  if(rows.length<PAGE_SIZE)break;
+
+  from+=PAGE_SIZE;
+ }
+
+ return allRows;
 }
 
 /* ADMIN CHECK */
 async function checkAdmin(){
  try{
   const {data:{session},error:sessionError}=await db.auth.getSession();
+
   if(sessionError)throw sessionError;
 
   if(!session){
@@ -247,6 +313,7 @@ async function checkAdmin(){
 
   $("loading").classList.add("hidden");
   $("main").classList.remove("hidden");
+
   return true;
 
  }catch(error){
@@ -260,14 +327,12 @@ async function loadUsers(){
  $("userSelect").innerHTML='<option value="">লোড হচ্ছে...</option>';
 
  try{
-  const {data,error}=await db
-   .from("profiles")
-   .select("id,display_name")
-   .order("display_name");
+  users=await fetchAllRows(
+   db.from("profiles")
+    .select("id,display_name")
+    .order("display_name")
+  );
 
-  if(error)throw error;
-
-  users=data||[];
   renderUsers(users);
 
  }catch(error){
@@ -329,7 +394,9 @@ async function loadTournaments(){
 
 /* TARGET SELECTION */
 function selectedTarget(){
- return document.querySelector('input[name="target"]:checked')?.value||"all";
+ return document.querySelector(
+  'input[name="target"]:checked'
+ )?.value||"all";
 }
 
 function updateTarget(){
@@ -349,28 +416,27 @@ async function getRecipients(){
 
  if(target==="user"){
   const userId=$("userSelect").value;
+
   if(!userId)throw new Error("একজন User নির্বাচন করুন।");
+
   return [userId];
  }
 
  if(target==="tournament"){
   const tournamentId=$("tournamentSelect").value;
+
   if(!tournamentId)throw new Error("একটি Tournament নির্বাচন করুন।");
 
-  /*
-   * tournaments.html অনুযায়ী:
-   * tournament_participants টেবিলে tournament_id, user_id, status আছে।
-   * শুধু status = joined ব্যবহারকারীদের নেওয়া হচ্ছে।
-   */
-  const {data,error}=await db
-   .from("tournament_participants")
-   .select("user_id")
-   .eq("tournament_id",tournamentId)
-   .eq("status","joined");
+  const rows=await fetchAllRows(
+   db.from("tournament_participants")
+    .select("user_id")
+    .eq("tournament_id",tournamentId)
+    .eq("status","joined")
+  );
 
-  if(error)throw error;
-
-  const ids=[...new Set((data||[]).map(p=>p.user_id).filter(Boolean))];
+  const ids=[...new Set(
+   rows.map(p=>p.user_id).filter(Boolean)
+  )];
 
   if(!ids.length){
    throw new Error("এই Tournament-এ বর্তমানে কোনো Joined Player নেই।");
@@ -380,24 +446,66 @@ async function getRecipients(){
  }
 
  /* ALL USERS */
- const {data,error}=await db
-  .from("profiles")
-  .select("id");
+ const rows=await fetchAllRows(
+  db.from("profiles").select("id")
+ );
 
- if(error)throw error;
+ const ids=[...new Set(
+  rows.map(p=>p.id).filter(Boolean)
+ )];
 
- const ids=[...new Set((data||[]).map(p=>p.id).filter(Boolean))];
-
- if(!ids.length)throw new Error("কোনো App User পাওয়া যায়নি।");
+ if(!ids.length){
+  throw new Error("কোনো App User পাওয়া যায়নি।");
+ }
 
  return ids;
+}
+
+/* BEST EFFORT CLEANUP */
+async function rollbackNotification(notificationId,insertedUserIds){
+ const cleanupErrors=[];
+
+ try{
+  if(insertedUserIds.length){
+   for(let i=0;i<insertedUserIds.length;i+=INSERT_BATCH_SIZE){
+    const batch=insertedUserIds.slice(i,i+INSERT_BATCH_SIZE);
+
+    const {error}=await db
+     .from("notification_recipients")
+     .delete()
+     .eq("notification_id",notificationId)
+     .in("user_id",batch);
+
+    if(error)cleanupErrors.push(error.message);
+   }
+  }
+
+  const {error:notificationDeleteError}=await db
+   .from("notifications")
+   .delete()
+   .eq("id",notificationId);
+
+  if(notificationDeleteError){
+   cleanupErrors.push(notificationDeleteError.message);
+  }
+
+ }catch(error){
+  cleanupErrors.push(error.message);
+ }
+
+ return cleanupErrors;
 }
 
 /* SEND NOTIFICATION */
 async function sendNotification(){
  const button=$("sendButton");
+
  button.disabled=true;
  button.textContent="পাঠানো হচ্ছে...";
+ hideMessage();
+
+ let notificationId=null;
+ let insertedUserIds=[];
 
  try{
   const title=$("notificationTitle").value.trim();
@@ -407,23 +515,22 @@ async function sendNotification(){
   if(!title)throw new Error("Notification Title লিখুন।");
   if(!body)throw new Error("Notification Message লিখুন।");
 
+  setProgress("প্রাপকদের তালিকা সংগ্রহ হচ্ছে...",5);
+
   const recipients=await getRecipients();
 
   if(!confirm(
    "মোট "+recipients.length+
    " জন ব্যবহারকারীর জন্য Notification তৈরি করবেন?"
-  ))return;
+  )){
+   return;
+  }
 
   const tournamentId=
    target==="tournament"?$("tournamentSelect").value:null;
 
-  /*
-   * প্রয়োজনীয় Database Table:
-   * notifications
-   * notification_recipients
-   *
-   * প্রথমে Notification-এর মূল তথ্য Save হবে।
-   */
+  setProgress("Notification তৈরি হচ্ছে...",10);
+
   const {data:notification,error:notificationError}=await db
    .from("notifications")
    .insert({
@@ -439,24 +546,40 @@ async function sendNotification(){
 
   if(notificationError)throw notificationError;
 
-  /*
-   * প্রত্যেক প্রাপকের জন্য আলাদা রেকর্ড।
-   * App এই রেকর্ড ব্যবহার করে Notification History দেখাবে।
-   */
-  const recipientRows=recipients.map(userId=>({
-   notification_id:notification.id,
-   user_id:userId,
-   is_read:false
-  }));
+  notificationId=notification.id;
 
-  const {error:recipientError}=await db
-   .from("notification_recipients")
-   .insert(recipientRows);
+  /* INSERT RECIPIENTS IN SMALL BATCHES */
+  for(let i=0;i<recipients.length;i+=INSERT_BATCH_SIZE){
+   const batch=recipients.slice(i,i+INSERT_BATCH_SIZE);
 
-  if(recipientError)throw recipientError;
+   const recipientRows=batch.map(userId=>({
+    notification_id:notificationId,
+    user_id:userId,
+    is_read:false
+   }));
+
+   const {error}=await db
+    .from("notification_recipients")
+    .insert(recipientRows);
+
+   if(error)throw error;
+
+   insertedUserIds=insertedUserIds.concat(batch);
+
+   const completed=Math.min(i+batch.length,recipients.length);
+   const percent=10+(completed/recipients.length)*85;
+
+   setProgress(
+    "সংরক্ষণ হচ্ছে: "+completed+" / "+recipients.length,
+    percent
+   );
+  }
+
+  setProgress("সম্পন্ন হচ্ছে...",100);
 
   showMessage(
-   "Notification তৈরি হয়েছে। মোট "+recipients.length+
+   "Notification তৈরি হয়েছে!\n"+
+   "মোট "+recipients.length+
    " জনের Notification History-তে যুক্ত হয়েছে।"
   );
 
@@ -469,10 +592,30 @@ async function sendNotification(){
   await loadHistory();
 
  }catch(error){
-  showMessage("Notification Error: "+error.message,"error");
+
+  let message="Notification Error: "+error.message;
+
+  if(notificationId){
+   const cleanupErrors=await rollbackNotification(
+    notificationId,
+    insertedUserIds
+   );
+
+   if(cleanupErrors.length){
+    message+="\n\nসতর্কতা: অসম্পূর্ণ রেকর্ড মুছে ফেলা সম্পূর্ণ করা যায়নি।";
+    message+="\nAdmin-এর Database পরীক্ষা করা প্রয়োজন।";
+   }else{
+    message+="\nঅসম্পূর্ণ Notification রেকর্ড মুছে ফেলার চেষ্টা করা হয়েছে।";
+   }
+  }
+
+  showMessage(message,"error");
+
  }finally{
   button.disabled=false;
   button.textContent="📨 SEND NOTIFICATION";
+
+  setTimeout(hideProgress,1200);
  }
 }
 
@@ -513,13 +656,20 @@ async function loadHistory(){
 
 /* RESET */
 $("resetButton").addEventListener("click",()=>{
+ if($("sendButton").disabled)return;
+
  $("notificationTitle").value="";
  $("notificationBody").value="";
  $("userSearch").value="";
  $("userSelect").value="";
  $("tournamentSelect").value="";
- document.querySelector('input[name="target"][value="all"]').checked=true;
+
+ document.querySelector(
+  'input[name="target"][value="all"]'
+ ).checked=true;
+
  updateTarget();
+ hideMessage();
 });
 
 /* BUTTONS */
@@ -530,6 +680,7 @@ $("refreshHistory").addEventListener("click",loadHistory);
 (async()=>{
  if(await checkAdmin()){
   updateTarget();
+
   await Promise.all([
    loadUsers(),
    loadTournaments(),
