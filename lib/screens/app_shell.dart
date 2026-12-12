@@ -29,6 +29,8 @@ class _AppShellState extends State<AppShell> {
   StreamSubscription<AuthState>? _authSubscription;
 
   int index = 0;
+  int _unreadNotificationCount = 0;
+
   bool _checking = true;
   bool _isBanned = false;
   bool _hasNickname = false;
@@ -44,9 +46,21 @@ class _AppShellState extends State<AppShell> {
     const OneVsOneMainScreen(),
     const LeaderboardScreen(),
     const ProfileScreen(),
-    const NotificationScreen(),
+    NotificationScreen(
+      onUnreadCountChanged: _updateUnreadNotificationCount,
+    ),
     const ContactDeveloperScreen(),
   ];
+
+  void _updateUnreadNotificationCount(int count) {
+    if (!mounted) return;
+
+    if (_unreadNotificationCount == count) return;
+
+    setState(() {
+      _unreadNotificationCount = count;
+    });
+  }
 
   @override
   void initState() {
@@ -81,6 +95,7 @@ class _AppShellState extends State<AppShell> {
         _isBanned = false;
         _banReason = '';
         _checkedUserId = null;
+        _unreadNotificationCount = 0;
       });
 
       return;
@@ -200,36 +215,30 @@ class _AppShellState extends State<AppShell> {
       );
     }
 
-    // Login ছাড়া অ্যাপে প্রবেশ নিষিদ্ধ
     if (supabase.auth.currentUser == null) {
       return const LoginRequiredScreen();
     }
 
-    // ব্যান করা অ্যাকাউন্ট
     if (_isBanned) {
       return BanScreen(reason: _banReason);
     }
 
-    // Onboarding সম্পন্ন হলে আর কোনো Onboarding Screen নয়
     if (_onboardingCompleted) {
       return _buildMainApp();
     }
 
-    // ১. Nickname
     if (!_hasNickname) {
       return NicknameScreen(
         onSaved: _nicknameSaved,
       );
     }
 
-    // ২. Country
     if (!_hasCountry) {
       return CountryScreen(
         onSaved: _countrySaved,
       );
     }
 
-    // ৩. Profile Photo অথবা Skip
     return ProfilePhotoScreen(
       onSaved: _photoSaved,
     );
@@ -290,6 +299,7 @@ class _AppShellState extends State<AppShell> {
                 icon: Icons.notifications_none_rounded,
                 selectedIcon: Icons.notifications_active_rounded,
                 label: 'NOTIFY',
+                showBadge: _unreadNotificationCount > 0,
               ),
               _buildNavItem(
                 itemIndex: 6,
@@ -310,6 +320,7 @@ class _AppShellState extends State<AppShell> {
     IconData? icon,
     IconData? selectedIcon,
     bool isVsButton = false,
+    bool showBadge = false,
   }) {
     final selected = index == itemIndex;
     const green = Color(0xFF27D66B);
@@ -356,10 +367,39 @@ class _AppShellState extends State<AppShell> {
                   ),
                 )
               else
-                Icon(
-                  selected ? selectedIcon : icon,
-                  size: 21,
-                  color: selected ? green : Colors.white60,
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(
+                      selected ? selectedIcon : icon,
+                      size: 21,
+                      color: selected ? green : Colors.white60,
+                    ),
+                    if (showBadge)
+                      Positioned(
+                        right: -5,
+                        top: -4,
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: Colors.redAccent,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: const Color(0xFF111914),
+                              width: 1.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.redAccent.withOpacity(0.5),
+                                blurRadius: 5,
+                                spreadRadius: 1,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
 
               const SizedBox(height: 4),
