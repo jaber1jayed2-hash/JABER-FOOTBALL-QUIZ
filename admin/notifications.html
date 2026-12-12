@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Notification System - JABER FOOTBALL QUIZ</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:14px;background:#080d0b;color:#fff;
+ font-family:Arial,sans-serif
+}
+.container{max-width:950px;margin:auto}
+h1,h2,h3{color:#27d66b}
+h1{font-size:24px}
+.card{
+ background:#151d18;border:1px solid #26382c;
+ border-radius:13px;padding:17px;margin:15px 0
+}
+label{
+ display:block;color:#c9d8cd;font-size:14px;
+ margin:14px 0 6px
+}
+input,select,textarea{
+ width:100%;padding:13px;margin:5px 0;
+ border-radius:8px;border:1px solid #34483a;
+ background:#0b120e;color:white;font-size:15px
+}
+textarea{min-height:130px;resize:vertical}
+button{
+ border:0;border-radius:8px;padding:12px 16px;
+ background:#27d66b;color:#06150b;
+ font-weight:bold;font-size:14px;cursor:pointer
+}
+button:disabled{opacity:.5;cursor:not-allowed}
+.secondary{background:#35443a;color:white}
+.option{
+ display:flex;align-items:flex-start;gap:12px;
+ background:#0d1510;border:1px solid #304536;
+ padding:14px;border-radius:10px;margin:10px 0;
+ cursor:pointer
+}
+.option input{width:auto;margin:4px 0;accent-color:#27d66b}
+.option strong{display:block;color:#fff;margin-bottom:5px}
+.option small{color:#aabaae;line-height:1.5}
+.number{
+ min-width:30px;height:30px;border-radius:8px;
+ display:flex;align-items:center;justify-content:center;
+ background:#27d66b;color:#06150b;font-weight:bold
+}
+.hidden{display:none!important}
+#message{
+ display:none;padding:13px;border-radius:8px;
+ margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere
+}
+.success{background:#123c25;color:#9cffb8}
+.error{background:#4a1919;color:#ffb4b4}
+.note{
+ background:#1b3022;padding:12px;border-radius:8px;
+ color:#c8ddce;font-size:13px;line-height:1.6
+}
+.history-item{
+ background:#0d1510;border:1px solid #304536;
+ padding:13px;border-radius:9px;margin:10px 0
+}
+.meta{font-size:12px;color:#9eafa3;margin-top:7px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.actions button{flex:1}
+@media(max-width:600px){
+ body{padding:9px}
+ h1{font-size:21px}
+ .card{padding:13px}
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<h1>🔔 Notification System</h1>
+<p>JABER FOOTBALL QUIZ Admin Panel</p>
+
+<div id="message"></div>
+<div id="loading">Admin যাচাই হচ্ছে...</div>
+
+<div id="main" class="hidden">
+
+<div class="card">
+ <h2>📢 Send Notification</h2>
+
+ <label>কাদের কাছে Notification পাঠাতে চান?</label>
+
+ <label class="option">
+  <input type="radio" name="target" value="all" checked>
+  <span class="number">1</span>
+  <span>
+   <strong>সকলের জন্য নির্ধারিত মেসেজ</strong>
+   <small>অ্যাপের সকল ব্যবহারকারীর কাছে Notification পাঠানো হবে।</small>
+  </span>
+ </label>
+
+ <label class="option">
+  <input type="radio" name="target" value="user">
+  <span class="number">2</span>
+  <span>
+   <strong>নির্দিষ্ট ব্যক্তির জন্য নির্ধারিত মেসেজ</strong>
+   <small>একজন নির্দিষ্ট User নির্বাচন করে তাকে Notification পাঠান।</small>
+  </span>
+ </label>
+
+ <label class="option">
+  <input type="radio" name="target" value="tournament">
+  <span class="number">3</span>
+  <span>
+   <strong>টুর্নামেন্টে খেলোয়াড়দের জন্য মেসেজ</strong>
+   <small>নির্বাচিত Tournament-এ যারা Join করেছে শুধু তাদের কাছে পাঠানো হবে।</small>
+  </span>
+ </label>
+
+ <div id="userBox" class="hidden">
+  <label>নির্দিষ্ট User নির্বাচন করুন</label>
+  <input id="userSearch" type="text" placeholder="নাম দিয়ে খুঁজুন...">
+  <select id="userSelect">
+   <option value="">User নির্বাচন করুন</option>
+  </select>
+ </div>
+
+ <div id="tournamentBox" class="hidden">
+  <label>Tournament নির্বাচন করুন</label>
+  <select id="tournamentSelect">
+   <option value="">Tournament নির্বাচন করুন</option>
+  </select>
+ </div>
+
+ <hr style="border:0;border-top:1px solid #304536;margin:20px 0">
+
+ <label>Notification Title *</label>
+ <input id="notificationTitle" maxlength="120"
+        placeholder="যেমন: নতুন Tournament শুরু হয়েছে">
+
+ <label>Notification Message *</label>
+ <textarea id="notificationBody" maxlength="2000"
+           placeholder="আপনার Notification Message লিখুন..."></textarea>
+
+ <div class="note">
+  <strong>মনে রাখবেন:</strong> SEND NOTIFICATION চাপলে নির্বাচিত ব্যবহারকারীদের
+  Notification রেকর্ড তৈরি হবে। Android Notification Bar-এ Push পাঠানোর জন্য
+  নিরাপদ Server-side FCM সংযোগ আলাদাভাবে সেটআপ করতে হবে।
+ </div>
+
+ <div class="actions">
+  <button id="sendButton" type="button">📨 SEND NOTIFICATION</button>
+  <button id="resetButton" type="button" class="secondary">Reset</button>
+ </div>
+</div>
+
+<div class="card">
+ <h2>📋 Notification History</h2>
+ <button id="refreshHistory" type="button" class="secondary">🔄 Refresh</button>
+ <div id="historyList" style="margin-top:12px">
+  Notification History লোড হচ্ছে...
+ </div>
+</div>
+
+</div>
+</div>
+
+<script>
+"use strict";
+
+/* SUPABASE CONFIGURATION */
+const SUPABASE_URL="https://cuvfoltgtopchiugrbuf.supabase.co";
+const SUPABASE_KEY="sb_publishable_9Ap4_wNTgEujxZy8wq4sKg_x1IsQd8D";
+
+const db=window.supabase.createClient(
+ SUPABASE_URL,
+ SUPABASE_KEY,
+ {
+  auth:{
+   persistSession:true,
+   autoRefreshToken:true,
+   detectSessionInUrl:true
+  }
+ }
+);
+
+const $=id=>document.getElementById(id);
+
+let currentUser=null;
+let users=[];
+let tournaments=[];
+
+/* MESSAGE */
+function showMessage(text,type="success"){
+ const box=$("message");
+ box.textContent=text;
+ box.className=type;
+ box.style.display="block";
+ box.scrollIntoView({behavior:"smooth",block:"center"});
+}
+
+function escapeHTML(value){
+ return String(value??"").replace(/[&<>"']/g,char=>({
+  "&":"&amp;",
+  "<":"&lt;",
+  ">":"&gt;",
+  '"':"&quot;",
+  "'":"&#039;"
+ })[char]);
+}
+
+function dateText(value){
+ if(!value)return "তারিখ নেই";
+ return new Date(value).toLocaleString("bn-BD",{
+  dateStyle:"medium",
+  timeStyle:"short"
+ });
+}
+
+/* ADMIN CHECK */
+async function checkAdmin(){
+ try{
+  const {data:{session},error:sessionError}=await db.auth.getSession();
+  if(sessionError)throw sessionError;
+
+  if(!session){
+   $("loading").textContent="Admin Login পাওয়া যায়নি। আগে Admin Login করুন।";
+   return false;
+  }
+
+  currentUser=session.user;
+
+  const {data,error}=await db
+   .from("admin_users")
+   .select("user_id")
+   .eq("user_id",currentUser.id)
+   .maybeSingle();
+
+  if(error)throw error;
+
+  if(!data){
+   $("loading").textContent="এই Account-এর Admin Permission নেই।";
+   return false;
+  }
+
+  $("loading").classList.add("hidden");
+  $("main").classList.remove("hidden");
+  return true;
+
+ }catch(error){
+  $("loading").textContent="Admin যাচাই Error: "+error.message;
+  return false;
+ }
+}
+
+/* LOAD USERS */
+async function loadUsers(){
+ $("userSelect").innerHTML='<option value="">লোড হচ্ছে...</option>';
+
+ try{
+  const {data,error}=await db
+   .from("profiles")
+   .select("id,display_name")
+   .order("display_name");
+
+  if(error)throw error;
+
+  users=data||[];
+  renderUsers(users);
+
+ }catch(error){
+  $("userSelect").innerHTML='<option value="">User Load Error</option>';
+  showMessage("User Load Error: "+error.message,"error");
+ }
+}
+
+function renderUsers(list){
+ $("userSelect").innerHTML=
+  '<option value="">User নির্বাচন করুন</option>'+
+  list.map(user=>
+   `<option value="${escapeHTML(user.id)}">
+    ${escapeHTML(user.display_name||"নাম নেই")}
+   </option>`
+  ).join("");
+}
+
+/* USER SEARCH */
+$("userSearch").addEventListener("input",()=>{
+ const search=$("userSearch").value.trim().toLowerCase();
+
+ const filtered=users.filter(user=>
+  String(user.display_name||"").toLowerCase().includes(search)
+ );
+
+ renderUsers(filtered);
+});
+
+/* LOAD TOURNAMENTS */
+async function loadTournaments(){
+ $("tournamentSelect").innerHTML=
+  '<option value="">লোড হচ্ছে...</option>';
+
+ try{
+  const {data,error}=await db
+   .from("tournaments")
+   .select("id,title,status")
+   .order("created_at",{ascending:false});
+
+  if(error)throw error;
+
+  tournaments=data||[];
+
+  $("tournamentSelect").innerHTML=
+   '<option value="">Tournament নির্বাচন করুন</option>'+
+   tournaments.map(t=>
+    `<option value="${escapeHTML(t.id)}">
+     ${escapeHTML(t.title||"নাম নেই")} (${escapeHTML(t.status||"")})
+    </option>`
+   ).join("");
+
+ }catch(error){
+  $("tournamentSelect").innerHTML=
+   '<option value="">Tournament Load Error</option>';
+  showMessage("Tournament Load Error: "+error.message,"error");
+ }
+}
+
+/* TARGET SELECTION */
+function selectedTarget(){
+ return document.querySelector('input[name="target"]:checked')?.value||"all";
+}
+
+function updateTarget(){
+ const target=selectedTarget();
+
+ $("userBox").classList.toggle("hidden",target!=="user");
+ $("tournamentBox").classList.toggle("hidden",target!=="tournament");
+}
+
+document.querySelectorAll('input[name="target"]').forEach(radio=>{
+ radio.addEventListener("change",updateTarget);
+});
+
+/* GET RECIPIENTS */
+async function getRecipients(){
+ const target=selectedTarget();
+
+ if(target==="user"){
+  const userId=$("userSelect").value;
+  if(!userId)throw new Error("একজন User নির্বাচন করুন।");
+  return [userId];
+ }
+
+ if(target==="tournament"){
+  const tournamentId=$("tournamentSelect").value;
+  if(!tournamentId)throw new Error("একটি Tournament নির্বাচন করুন।");
+
+  /*
+   * tournaments.html অনুযায়ী:
+   * tournament_participants টেবিলে tournament_id, user_id, status আছে।
+   * শুধু status = joined ব্যবহারকারীদের নেওয়া হচ্ছে।
+   */
+  const {data,error}=await db
+   .from("tournament_participants")
+   .select("user_id")
+   .eq("tournament_id",tournamentId)
+   .eq("status","joined");
+
+  if(error)throw error;
+
+  const ids=[...new Set((data||[]).map(p=>p.user_id).filter(Boolean))];
+
+  if(!ids.length){
+   throw new Error("এই Tournament-এ বর্তমানে কোনো Joined Player নেই।");
+  }
+
+  return ids;
+ }
+
+ /* ALL USERS */
+ const {data,error}=await db
+  .from("profiles")
+  .select("id");
+
+ if(error)throw error;
+
+ const ids=[...new Set((data||[]).map(p=>p.id).filter(Boolean))];
+
+ if(!ids.length)throw new Error("কোনো App User পাওয়া যায়নি।");
+
+ return ids;
+}
+
+/* SEND NOTIFICATION */
+async function sendNotification(){
+ const button=$("sendButton");
+ button.disabled=true;
+ button.textContent="পাঠানো হচ্ছে...";
+
+ try{
+  const title=$("notificationTitle").value.trim();
+  const body=$("notificationBody").value.trim();
+  const target=selectedTarget();
+
+  if(!title)throw new Error("Notification Title লিখুন।");
+  if(!body)throw new Error("Notification Message লিখুন।");
+
+  const recipients=await getRecipients();
+
+  if(!confirm(
+   "মোট "+recipients.length+
+   " জন ব্যবহারকারীর জন্য Notification তৈরি করবেন?"
+  ))return;
+
+  const tournamentId=
+   target==="tournament"?$("tournamentSelect").value:null;
+
+  /*
+   * প্রয়োজনীয় Database Table:
+   * notifications
+   * notification_recipients
+   *
+   * প্রথমে Notification-এর মূল তথ্য Save হবে।
+   */
+  const {data:notification,error:notificationError}=await db
+   .from("notifications")
+   .insert({
+    title:title,
+    message:body,
+    target_type:target,
+    target_user_id:target==="user"?recipients[0]:null,
+    tournament_id:tournamentId,
+    created_by:currentUser.id
+   })
+   .select("id")
+   .single();
+
+  if(notificationError)throw notificationError;
+
+  /*
+   * প্রত্যেক প্রাপকের জন্য আলাদা রেকর্ড।
+   * App এই রেকর্ড ব্যবহার করে Notification History দেখাবে।
+   */
+  const recipientRows=recipients.map(userId=>({
+   notification_id:notification.id,
+   user_id:userId,
+   is_read:false
+  }));
+
+  const {error:recipientError}=await db
+   .from("notification_recipients")
+   .insert(recipientRows);
+
+  if(recipientError)throw recipientError;
+
+  showMessage(
+   "Notification তৈরি হয়েছে। মোট "+recipients.length+
+   " জনের Notification History-তে যুক্ত হয়েছে।"
+  );
+
+  $("notificationTitle").value="";
+  $("notificationBody").value="";
+  $("userSearch").value="";
+  $("userSelect").value="";
+  $("tournamentSelect").value="";
+
+  await loadHistory();
+
+ }catch(error){
+  showMessage("Notification Error: "+error.message,"error");
+ }finally{
+  button.disabled=false;
+  button.textContent="📨 SEND NOTIFICATION";
+ }
+}
+
+/* HISTORY */
+async function loadHistory(){
+ $("historyList").textContent="লোড হচ্ছে...";
+
+ try{
+  const {data,error}=await db
+   .from("notifications")
+   .select("*")
+   .order("created_at",{ascending:false})
+   .limit(50);
+
+  if(error)throw error;
+
+  if(!data||!data.length){
+   $("historyList").innerHTML="<p>এখনো কোনো Notification তৈরি হয়নি।</p>";
+   return;
+  }
+
+  $("historyList").innerHTML=data.map(item=>`
+   <div class="history-item">
+    <strong>${escapeHTML(item.title)}</strong>
+    <p>${escapeHTML(item.message)}</p>
+    <div class="meta">
+     Target: ${escapeHTML(item.target_type||"")}<br>
+     Date: ${escapeHTML(dateText(item.created_at))}
+    </div>
+   </div>
+  `).join("");
+
+ }catch(error){
+  $("historyList").textContent=
+   "History Load Error: "+error.message;
+ }
+}
+
+/* RESET */
+$("resetButton").addEventListener("click",()=>{
+ $("notificationTitle").value="";
+ $("notificationBody").value="";
+ $("userSearch").value="";
+ $("userSelect").value="";
+ $("tournamentSelect").value="";
+ document.querySelector('input[name="target"][value="all"]').checked=true;
+ updateTarget();
+});
+
+/* BUTTONS */
+$("sendButton").addEventListener("click",sendNotification);
+$("refreshHistory").addEventListener("click",loadHistory);
+
+/* START */
+(async()=>{
+ if(await checkAdmin()){
+  updateTarget();
+  await Promise.all([
+   loadUsers(),
+   loadTournaments(),
+   loadHistory()
+  ]);
+ }
+})();
+</script>
+
+</body>
+</html>
