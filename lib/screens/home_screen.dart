@@ -16,6 +16,9 @@ class _HomeScreenState extends State<HomeScreen> {
   String? loadError;
   bool loading = true;
 
+  // পরে তিনটি Category Button ফিরিয়ে আনতে false-এর জায়গায় true লিখবেন।
+  static const bool showCategoryButtons = false;
+
   static const Color background = Color(0xFF090D0B);
   static const Color green = Color(0xFF27D66B);
   static const Color surface = Color(0xFF151D18);
@@ -184,21 +187,29 @@ class _HomeScreenState extends State<HomeScreen> {
         title: 'General MCQ',
         mode: 'general_mcq',
       ),
-      _QuizItem(
-        icon: Icons.person,
-        title: 'Player Quiz',
-        category: 'player',
-      ),
-      _QuizItem(
-        icon: Icons.shield,
-        title: 'Club Quiz',
-        category: 'club',
-      ),
-      _QuizItem(
-        icon: Icons.flag,
-        title: 'Country Quiz',
-        category: 'country',
-      ),
+
+      // এই তিনটি বাটন শুধু showCategoryButtons = true হলে দেখা যাবে।
+      if (showCategoryButtons)
+        _QuizItem(
+          icon: Icons.person,
+          title: 'Player Quiz',
+          category: 'player',
+        ),
+
+      if (showCategoryButtons)
+        _QuizItem(
+          icon: Icons.shield,
+          title: 'Club Quiz',
+          category: 'club',
+        ),
+
+      if (showCategoryButtons)
+        _QuizItem(
+          icon: Icons.flag,
+          title: 'Country Quiz',
+          category: 'country',
+        ),
+
       _QuizItem(
         icon: Icons.person_search,
         title: 'Guess the Player',
