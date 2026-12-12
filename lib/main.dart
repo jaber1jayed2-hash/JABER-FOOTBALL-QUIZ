@@ -118,22 +118,25 @@ Future<void> initializeFirebaseNotifications() async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialize Firebase
-  await Firebase.initializeApp();
-
-  // Register background notification handler
-  FirebaseMessaging.onBackgroundMessage(
-    firebaseMessagingBackgroundHandler,
-  );
-
-  // Initialize Supabase
+  // Supabase initialization
   await Supabase.initialize(
     url: 'https://cuvfoltgtopchiugrbuf.supabase.co',
     anonKey: 'sb_publishable_9Ap4_wNTgEujxZy8wq4sKg_x1IsQd8D',
   );
 
-  // Initialize notification listeners
-  await initializeFirebaseNotifications();
+  // Firebase initialization - failure won't close the app
+  try {
+    await Firebase.initializeApp();
+
+    FirebaseMessaging.onBackgroundMessage(
+      firebaseMessagingBackgroundHandler,
+    );
+
+    await initializeFirebaseNotifications();
+  } catch (e, stackTrace) {
+    debugPrint('FIREBASE INITIALIZATION FAILED: $e');
+    debugPrint('$stackTrace');
+  }
 
   runApp(const JaberFootballQuizApp());
 }
