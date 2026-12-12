@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 
 class NotificationScreen extends StatefulWidget {
-  const NotificationScreen({super.key});
+  final ValueChanged<int>? onUnreadCountChanged;
+
+  const NotificationScreen({
+    super.key,
+    this.onUnreadCountChanged,
+  });
 
   @override
   State<NotificationScreen> createState() =>
@@ -13,8 +18,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
   static const Color background = Color(0xFF090D0B);
   static const Color surface = Color(0xFF151D18);
 
-  // Backend সংযোগের আগে UI পরীক্ষার জন্য নমুনা নোটিফিকেশন।
-  // Supabase সংযোগের পর এখানে আসল নোটিফিকেশন দেখানো হবে।
   final List<Map<String, dynamic>> notifications = [
     {
       'title': 'স্বাগতম!',
@@ -35,10 +38,27 @@ class _NotificationScreenState extends State<NotificationScreen> {
   int get unreadCount =>
       notifications.where((item) => item['read'] == false).length;
 
+  @override
+  void initState() {
+    super.initState();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _notifyUnreadCount();
+    });
+  }
+
+  void _notifyUnreadCount() {
+    widget.onUnreadCountChanged?.call(unreadCount);
+  }
+
   void _markAsRead(int index) {
+    if (notifications[index]['read'] == true) return;
+
     setState(() {
       notifications[index]['read'] = true;
     });
+
+    _notifyUnreadCount();
   }
 
   void _markAllAsRead() {
@@ -47,6 +67,8 @@ class _NotificationScreenState extends State<NotificationScreen> {
         item['read'] = true;
       }
     });
+
+    _notifyUnreadCount();
   }
 
   @override
