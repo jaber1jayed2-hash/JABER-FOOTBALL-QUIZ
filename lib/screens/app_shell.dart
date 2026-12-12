@@ -1,5 +1,5 @@
-
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,6 +14,7 @@ import 'country_screen.dart';
 import 'profile_photo_screen.dart';
 import 'leaderboard_screen.dart';
 import 'one_vs_one_main_screen.dart';
+import 'notification_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -43,6 +44,7 @@ class _AppShellState extends State<AppShell> {
     const OneVsOneMainScreen(),
     const LeaderboardScreen(),
     const ProfileScreen(),
+    const NotificationScreen(),
     const ContactDeveloperScreen(),
   ];
 
@@ -285,6 +287,12 @@ class _AppShellState extends State<AppShell> {
               ),
               _buildNavItem(
                 itemIndex: 5,
+                icon: Icons.notifications_none_rounded,
+                selectedIcon: Icons.notifications_active_rounded,
+                label: 'NOTIFY',
+              ),
+              _buildNavItem(
+                itemIndex: 6,
                 icon: Icons.contact_support_outlined,
                 selectedIcon: Icons.contact_support_rounded,
                 label: 'DEVELOPER',
@@ -350,7 +358,7 @@ class _AppShellState extends State<AppShell> {
               else
                 Icon(
                   selected ? selectedIcon : icon,
-                  size: 23,
+                  size: 21,
                   color: selected ? green : Colors.white60,
                 ),
 
@@ -366,7 +374,7 @@ class _AppShellState extends State<AppShell> {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: selected ? green : Colors.white60,
-                    fontSize: 8,
+                    fontSize: 7,
                     fontWeight:
                         selected ? FontWeight.w800 : FontWeight.w600,
                     letterSpacing: 0,
@@ -384,7 +392,6 @@ class _AppShellState extends State<AppShell> {
 
 // =====================================================
 // 1VS1 PLACEHOLDER SCREEN
-// পরে এখানে Online Friend-vs-Friend Multiplayer যুক্ত হবে।
 // =====================================================
 
 class OneVsOnePlaceholderScreen extends StatelessWidget {
@@ -508,7 +515,6 @@ class OneVsOnePlaceholderScreen extends StatelessWidget {
 
 // =====================================================
 // LEADERBOARD PLACEHOLDER
-// পরে এখানে Supabase থেকে আসল Ranking যুক্ত করা হবে।
 // =====================================================
 
 class LeaderboardPlaceholderScreen extends StatelessWidget {
