@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1012011655132",
+    "project_id": "jaber-football-quiz",
+    "storage_bucket": "jaber-football-quiz.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1012011655132:android:0d6e1c2757292ca4cdf919",
+        "android_client_info": {
+          "package_name": "com.jaber.footballquiz"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBmL9ni8a8gL0MY9cCv62p0gkRAYXw_VpA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
