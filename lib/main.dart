@@ -6,110 +6,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'screens/app_shell.dart';
-
-// =========================================
-// FIREBASE BACKGROUND NOTIFICATION HANDLER
-// =========================================
-
-@pragma('vm:entry-point')
-Future<void> firebaseMessagingBackgroundHandler(
-  RemoteMessage message,
-) async {
-  await Firebase.initializeApp();
-
-  debugPrint(
-    'BACKGROUND NOTIFICATION RECEIVED: ${message.messageId}',
-  );
-
-  debugPrint(
-    'TITLE: ${message.notification?.title}',
-  );
-
-  debugPrint(
-    'BODY: ${message.notification?.body}',
-  );
-}
-
-// =========================================
-// FIREBASE NOTIFICATION INITIALIZATION
-// =========================================
-
-Future<void> initializeFirebaseNotifications() async {
-  try {
-    // Android notification permission
-    final messaging = FirebaseMessaging.instance;
-
-    final settings = await messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-      provisional: false,
-    );
-
-    debugPrint(
-      'NOTIFICATION PERMISSION: ${settings.authorizationStatus}',
-    );
-
-    // Get FCM token
-    final token = await messaging.getToken();
-
-    debugPrint('FCM TOKEN: $token');
-
-    // Token refresh listener
-    FirebaseMessaging.instance.onTokenRefresh.listen(
-      (newToken) {
-        debugPrint('FCM TOKEN UPDATED: $newToken');
-      },
-    );
-
-    // Foreground notification listener
-    FirebaseMessaging.onMessage.listen(
-      (RemoteMessage message) {
-        debugPrint(
-          'FOREGROUND NOTIFICATION RECEIVED',
-        );
-
-        debugPrint(
-          'TITLE: ${message.notification?.title}',
-        );
-
-        debugPrint(
-          'BODY: ${message.notification?.body}',
-        );
-      },
-    );
-
-    // Notification opened while app is in background
-    FirebaseMessaging.onMessageOpenedApp.listen(
-      (RemoteMessage message) {
-        debugPrint(
-          'NOTIFICATION OPENED FROM BACKGROUND',
-        );
-
-        debugPrint('DATA: ${message.data}');
-      },
-    );
-
-    // Notification opened when app was terminated
-    final initialMessage =
-        await FirebaseMessaging.instance.getInitialMessage();
-
-    if (initialMessage != null) {
-      debugPrint(
-        'APP OPENED FROM TERMINATED NOTIFICATION',
-      );
-
-      debugPrint('DATA: ${initialMessage.data}');
-    }
-  } catch (e, stackTrace) {
-    debugPrint('FIREBASE NOTIFICATION ERROR: $e');
-    debugPrint('$stackTrace');
-  }
-}
 
 // =========================================
 // MAIN
@@ -118,25 +16,10 @@ Future<void> initializeFirebaseNotifications() async {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Supabase initialization
   await Supabase.initialize(
     url: 'https://cuvfoltgtopchiugrbuf.supabase.co',
     anonKey: 'sb_publishable_9Ap4_wNTgEujxZy8wq4sKg_x1IsQd8D',
   );
-
-  // Firebase initialization - failure won't close the app
-  try {
-    await Firebase.initializeApp();
-
-    FirebaseMessaging.onBackgroundMessage(
-      firebaseMessagingBackgroundHandler,
-    );
-
-    await initializeFirebaseNotifications();
-  } catch (e, stackTrace) {
-    debugPrint('FIREBASE INITIALIZATION FAILED: $e');
-    debugPrint('$stackTrace');
-  }
 
   runApp(const JaberFootballQuizApp());
 }
@@ -258,7 +141,6 @@ class _StartupScreenState extends State<StartupScreen>
 
       if (response is List && response.isEmpty) {
         _image1Url = null;
-
         _image1Error = 'ROW NOT FOUND';
 
         _setDiagnostic(
