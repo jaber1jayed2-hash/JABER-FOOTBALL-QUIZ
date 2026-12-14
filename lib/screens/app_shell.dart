@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -16,7 +15,6 @@ import 'profile_photo_screen.dart';
 import 'leaderboard_screen.dart';
 import 'one_vs_one_main_screen.dart';
 import 'notification_screen.dart';
-import 'entry_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -403,7 +401,9 @@ class _AppShellState extends State<AppShell> {
                       ),
                   ],
                 ),
+
               const SizedBox(height: 4),
+
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 1),
                 child: Text(
@@ -964,6 +964,65 @@ class LoginRequiredScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const EntryScreen();
+    return Scaffold(
+      backgroundColor: const Color(0xFF090D0B),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(25),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(
+                  Icons.sports_soccer,
+                  size: 85,
+                  color: Color(0xFF27D66B),
+                ),
+                const SizedBox(height: 25),
+                const Text(
+                  'JABER FOOTBALL QUIZ',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'অ্যাপে প্রবেশ করতে হলে প্রথমে '
+                  'লগইন অথবা নতুন অ্যাকাউন্ট তৈরি করুন।',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 30),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (_) => AuthDialog(),
+                      );
+                    },
+                    icon: const Icon(Icons.login),
+                    label: const Text(
+                      'লগইন / অ্যাকাউন্ট তৈরি',
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF27D66B),
+                      foregroundColor: Colors.black,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
