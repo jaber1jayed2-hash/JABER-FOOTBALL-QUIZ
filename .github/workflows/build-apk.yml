@@ -30,6 +30,78 @@ jobs:
       - name: Create Android project files
         run: flutter create --platforms=android --org com.jaber.footballquiz .
 
+      - name: Fix Gradle Plugin Repositories
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          paths = [
+              Path("android/settings.gradle.kts"),
+              Path("android/settings.gradle")
+          ]
+
+          path = next((p for p in paths if p.exists()), None)
+
+          if path is None:
+              raise Exception("Android settings.gradle file not found.")
+
+          content = path.read_text()
+
+          start = content.find("pluginManagement")
+
+          if start == -1:
+              raise Exception("pluginManagement block not found.")
+
+          repo_start = content.find("repositories", start)
+
+          if repo_start == -1:
+              raise Exception("pluginManagement repositories block not found.")
+
+          brace_start = content.find("{", repo_start)
+
+          if brace_start == -1:
+              raise Exception("Repositories opening brace not found.")
+
+          depth = 0
+          brace_end = -1
+
+          for i in range(brace_start, len(content)):
+              if content[i] == "{":
+                  depth += 1
+              elif content[i] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      brace_end = i
+                      break
+
+          if brace_end == -1:
+              raise Exception("Repositories block is incomplete.")
+
+          block = content[brace_start + 1:brace_end]
+
+          required = [
+              "google()",
+              "mavenCentral()",
+              "gradlePluginPortal()"
+          ]
+
+          for repository in required:
+              if repository not in block:
+                  block += "\n        " + repository
+
+          content = (
+              content[:brace_start + 1]
+              + block
+              + "\n    "
+              + content[brace_end:]
+          )
+
+          path.write_text(content)
+
+          print("Gradle Plugin repositories configured:")
+          print("Google, Maven Central, Gradle Plugin Portal")
+          PY
+
       - name: Configure Firebase Android
         run: |
           python3 - <<'PY'
@@ -50,6 +122,7 @@ jobs:
           data = json.loads(destination.read_text())
 
           clients = data.get("client", [])
+
           package_names = [
               item.get("client_info", {})
                   .get("android_client_info", {})
@@ -58,7 +131,7 @@ jobs:
           ]
 
           if "com.jaber.footballquiz" not in package_names:
-              raise Exception("Firebase package name does not match com.jaber.footballquiz")
+              raise Exception("Firebase package name does not match com.jaber.footballquiz.")
 
           settings = Path("android/settings.gradle.kts")
           app_gradle = Path("android/app/build.gradle.kts")
@@ -85,12 +158,17 @@ jobs:
                   raise Exception("Plugins block not found in " + str(path))
 
               position = match.end()
-              content = content[:position] + "\n    " + line + content[position:]
+
+              content = (
+                  content[:position]
+                  + "\n    "
+                  + line
+                  + content[position:]
+              )
+
               path.write_text(content)
 
-          is_kts = settings.name.endswith(".kts")
-
-          if is_kts:
+          if settings.name.endswith(".kts"):
               settings_line = 'id("com.google.gms.google-services") version "4.4.2" apply false'
               app_line = 'id("com.google.gms.google-services")'
           else:
@@ -103,10 +181,9 @@ jobs:
           print("Firebase configuration completed.")
           PY
 
-      - name: Configure Android Permissions and Deep Link
+      - name: Add Internet and Notification Permissions and Deep Link
         run: |
           python3 - <<'PY'
-          import re
           from pathlib import Path
 
           path = Path("android/app/src/main/AndroidManifest.xml")
@@ -122,9 +199,9 @@ jobs:
           ]
 
           for permission in permissions:
-              permission_name = re.search(r'android:name="([^"]+)"', permission).group(1)
+              name = permission.split('android:name="')[1].split('"')[0]
 
-              if permission_name not in content:
+              if name not in content:
                   content = content.replace(
                       "<application",
                       permission + "\n    <application",
@@ -171,9 +248,11 @@ jobs:
           import re
           from pathlib import Path
 
-          path = Path("android/app/build.gradle.kts")
+          kts = Path("android/app/build.gradle.kts")
+          groovy = Path("android/app/build.gradle")
 
-          if path.exists():
+          if kts.exists():
+              path = kts
               content = path.read_text()
 
               pattern = r'targetSdk\s*=\s*flutter\.targetSdkVersion'
@@ -193,14 +272,12 @@ jobs:
 
                   content = (
                       content[:match.end()]
-                      + '\n        targetSdk = 33'
+                      + "\n        targetSdk = 33"
                       + content[match.end():]
                   )
 
-              path.write_text(content)
-
-          else:
-              path = Path("android/app/build.gradle")
+          elif groovy.exists():
+              path = groovy
               content = path.read_text()
 
               pattern = r'targetSdkVersion\s+flutter\.targetSdkVersion'
@@ -220,11 +297,14 @@ jobs:
 
                   content = (
                       content[:match.end()]
-                      + '\n        targetSdkVersion 33'
+                      + "\n        targetSdkVersion 33"
                       + content[match.end():]
                   )
 
-              path.write_text(content)
+          else:
+              raise Exception("Android app Gradle file not found.")
+
+          path.write_text(content)
 
           print("Android Target SDK configured to at least API 33.")
           PY
