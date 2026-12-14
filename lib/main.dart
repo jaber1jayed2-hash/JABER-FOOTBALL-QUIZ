@@ -965,7 +965,17 @@ class _StartupScreenState extends State<StartupScreen>
   @override
   Widget build(BuildContext context) {
     if (_finished) {
-      return const AppShell();
+  return EntryScreen(
+    onAuthenticated: () {
+      if (!mounted) return;
+
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => const AppShell(),
+        ),
+      );
+    },
+  );
     }
 
     if (_showLoading) {
