@@ -35,14 +35,78 @@ Future<void> firebaseMessagingBackgroundHandler(
 }
 
 // =========================================
+// SAVE FCM TOKEN TO SUPABASE
+// =========================================
+
+Future<void> saveFcmTokenToSupabase(String token) async {
+  try {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+
+    if (user == null) {
+      debugPrint(
+        'FCM TOKEN SAVE SKIPPED: USER NOT LOGGED IN',
+      );
+      return;
+    }
+
+    await client.from('device_tokens').upsert(
+      {
+        'user_id': user.id,
+        'fcm_token': token,
+        'platform': 'android',
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      onConflict: 'fcm_token',
+    );
+
+    debugPrint('FCM TOKEN SAVED TO SUPABASE');
+    debugPrint('USER ID: ${user.id}');
+  } catch (e, stackTrace) {
+    debugPrint('FCM TOKEN SAVE ERROR: $e');
+    debugPrint('$stackTrace');
+  }
+}
+
+// =========================================
+// REGISTER CURRENT USER FCM TOKEN
+// =========================================
+
+Future<void> registerCurrentUserFcmToken() async {
+  try {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+
+    if (user == null) {
+      debugPrint(
+        'FCM REGISTRATION: NO LOGGED IN USER',
+      );
+      return;
+    }
+
+    final token = await FirebaseMessaging.instance.getToken();
+
+    if (token == null || token.isEmpty) {
+      debugPrint('FCM TOKEN IS EMPTY');
+      return;
+    }
+
+    await saveFcmTokenToSupabase(token);
+  } catch (e, stackTrace) {
+    debugPrint('FCM REGISTRATION ERROR: $e');
+    debugPrint('$stackTrace');
+  }
+}
+
+// =========================================
 // FIREBASE NOTIFICATION INITIALIZATION
 // =========================================
 
 Future<void> initializeFirebaseNotifications() async {
   try {
-    // Android notification permission
     final messaging = FirebaseMessaging.instance;
 
+    // Request notification permission
     final settings = await messaging.requestPermission(
       alert: true,
       badge: true,
@@ -54,15 +118,18 @@ Future<void> initializeFirebaseNotifications() async {
       'NOTIFICATION PERMISSION: ${settings.authorizationStatus}',
     );
 
-    // Get FCM token
-    final token = await messaging.getToken();
+    // Register token for existing logged-in user
+    await registerCurrentUserFcmToken();
 
-    debugPrint('FCM TOKEN: $token');
+    // Listen for token refresh
+    messaging.onTokenRefresh.listen(
+      (newToken) async {
+        debugPrint('FCM TOKEN UPDATED');
 
-    // Token refresh listener
-    FirebaseMessaging.instance.onTokenRefresh.listen(
-      (newToken) {
-        debugPrint('FCM TOKEN UPDATED: $newToken');
+        await saveFcmTokenToSupabase(newToken);
+      },
+      onError: (error) {
+        debugPrint('FCM TOKEN REFRESH ERROR: $error');
       },
     );
 
@@ -80,10 +147,14 @@ Future<void> initializeFirebaseNotifications() async {
         debugPrint(
           'BODY: ${message.notification?.body}',
         );
+
+        debugPrint(
+          'DATA: ${message.data}',
+        );
       },
     );
 
-    // Notification opened while app is in background
+    // Notification opened from background
     FirebaseMessaging.onMessageOpenedApp.listen(
       (RemoteMessage message) {
         debugPrint(
@@ -94,9 +165,9 @@ Future<void> initializeFirebaseNotifications() async {
       },
     );
 
-    // Notification opened when app was terminated
+    // Notification opened from terminated state
     final initialMessage =
-        await FirebaseMessaging.instance.getInitialMessage();
+        await messaging.getInitialMessage();
 
     if (initialMessage != null) {
       debugPrint(
@@ -112,6 +183,32 @@ Future<void> initializeFirebaseNotifications() async {
 }
 
 // =========================================
+// SUPABASE AUTH LISTENER
+// =========================================
+
+StreamSubscription<AuthState>? _authSubscription;
+
+void initializeAuthTokenListener() {
+  _authSubscription?.cancel();
+
+  _authSubscription =
+      Supabase.instance.client.auth.onAuthStateChange.listen(
+    (data) async {
+      if (data.event == AuthChangeEvent.signedIn) {
+        debugPrint(
+          'USER SIGNED IN: REGISTERING FCM TOKEN',
+        );
+
+        await registerCurrentUserFcmToken();
+      }
+    },
+    onError: (error) {
+      debugPrint('AUTH TOKEN LISTENER ERROR: $error');
+    },
+  );
+}
+
+// =========================================
 // MAIN
 // =========================================
 
@@ -124,7 +221,7 @@ Future<void> main() async {
     anonKey: 'sb_publishable_9Ap4_wNTgEujxZy8wq4sKg_x1IsQd8D',
   );
 
-  // Firebase initialization - failure won't close the app
+  // Firebase initialization
   try {
     await Firebase.initializeApp();
 
@@ -132,6 +229,10 @@ Future<void> main() async {
       firebaseMessagingBackgroundHandler,
     );
 
+    // Listen for login events
+    initializeAuthTokenListener();
+
+    // Initialize Firebase notifications
     await initializeFirebaseNotifications();
   } catch (e, stackTrace) {
     debugPrint('FIREBASE INITIALIZATION FAILED: $e');
