@@ -155,9 +155,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
  <div class="note">
   <strong>মনে রাখবেন:</strong>
-  SEND NOTIFICATION চাপলে নির্বাচিত ব্যবহারকারীদের Notification রেকর্ড তৈরি হবে।
-  Android Notification Bar-এ Push পাঠানোর জন্য নিরাপদ Server-side FCM সংযোগ
-  পরবর্তী Backend ধাপে যুক্ত করা হবে।
+  প্রথমে Notification Supabase-এ সংরক্ষণ হবে।
+  এরপর Firebase Edge Function-এর মাধ্যমে নির্বাচিত ব্যবহারকারীদের
+  ফোনে Push Notification পাঠানোর চেষ্টা করা হবে।
+  Push পাঠাতে ব্যর্থ হলেও App Notification History-এর রেকর্ড থাকবে।
  </div>
 
  <div id="sendProgress" class="hidden">
@@ -190,6 +191,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 /* SUPABASE CONFIGURATION */
 const SUPABASE_URL="https://cuvfoltgtopchiugrbuf.supabase.co";
 const SUPABASE_KEY="sb_publishable_9Ap4_wNTgEujxZy8wq4sKg_x1IsQd8D";
+
+/* EDGE FUNCTION NAME */
+const PUSH_FUNCTION_NAME="send-push-notification";
 
 const db=window.supabase.createClient(
  SUPABASE_URL,
@@ -252,7 +256,8 @@ function dateText(value){
 function setProgress(text,percent){
  $("sendProgress").classList.remove("hidden");
  $("progressText").textContent=text;
- $("progressBar").style.width=Math.max(0,Math.min(100,percent))+"%";
+ $("progressBar").style.width=
+  Math.max(0,Math.min(100,percent))+"%";
 }
 
 function hideProgress(){
@@ -461,51 +466,18 @@ async function getRecipients(){
  return ids;
 }
 
-/* BEST EFFORT CLEANUP */
-async function rollbackNotification(notificationId,insertedUserIds){
- const cleanupErrors=[];
-
- try{
-  if(insertedUserIds.length){
-   for(let i=0;i<insertedUserIds.length;i+=INSERT_BATCH_SIZE){
-    const batch=insertedUserIds.slice(i,i+INSERT_BATCH_SIZE);
-
-    const {error}=await db
-     .from("notification_recipients")
-     .delete()
-     .eq("notification_id",notificationId)
-     .in("user_id",batch);
-
-    if(error)cleanupErrors.push(error.message);
-   }
-  }
-
-  const {error:notificationDeleteError}=await db
-   .from("notifications")
-   .delete()
-   .eq("id",notificationId);
-
-  if(notificationDeleteError){
-   cleanupErrors.push(notificationDeleteError.message);
-  }
-
- }catch(error){
-  cleanupErrors.push(error.message);
- }
-
- return cleanupErrors;
-}
-
-/* SEND NOTIFICATION */
+/* SEND NOTIFICATION + FIREBASE PUSH */
 async function sendNotification(){
  const button=$("sendButton");
+
+ if(button.disabled)return;
 
  button.disabled=true;
  button.textContent="পাঠানো হচ্ছে...";
  hideMessage();
 
  let notificationId=null;
- let insertedUserIds=[];
+ let recordsSaved=false;
 
  try{
   const title=$("notificationTitle").value.trim();
@@ -529,6 +501,7 @@ async function sendNotification(){
   const tournamentId=
    target==="tournament"?$("tournamentSelect").value:null;
 
+  /* CREATE NOTIFICATION */
   setProgress("Notification তৈরি হচ্ছে...",10);
 
   const {data:notification,error:notificationError}=await db
@@ -548,7 +521,7 @@ async function sendNotification(){
 
   notificationId=notification.id;
 
-  /* INSERT RECIPIENTS IN SMALL BATCHES */
+  /* SAVE RECIPIENTS */
   for(let i=0;i<recipients.length;i+=INSERT_BATCH_SIZE){
    const batch=recipients.slice(i,i+INSERT_BATCH_SIZE);
 
@@ -562,27 +535,82 @@ async function sendNotification(){
     .from("notification_recipients")
     .insert(recipientRows);
 
-   if(error)throw error;
-
-   insertedUserIds=insertedUserIds.concat(batch);
+   if(error){
+    throw new Error(
+     "Recipient সংরক্ষণ Error: "+error.message+
+     "\nNotification ID: "+notificationId
+    );
+   }
 
    const completed=Math.min(i+batch.length,recipients.length);
-   const percent=10+(completed/recipients.length)*85;
 
    setProgress(
-    "সংরক্ষণ হচ্ছে: "+completed+" / "+recipients.length,
-    percent
+    "Notification সংরক্ষণ হচ্ছে: "+
+    completed+" / "+recipients.length,
+    10+(completed/recipients.length)*55
    );
   }
 
-  setProgress("সম্পন্ন হচ্ছে...",100);
+  recordsSaved=true;
 
-  showMessage(
-   "Notification তৈরি হয়েছে!\n"+
-   "মোট "+recipients.length+
-   " জনের Notification History-তে যুক্ত হয়েছে।"
+  /* CALL FIREBASE EDGE FUNCTION */
+  setProgress("Firebase Push Notification পাঠানো হচ্ছে...",75);
+
+  const {data:pushResult,error:pushError}=await db.functions.invoke(
+   PUSH_FUNCTION_NAME,
+   {
+    body:{
+     notification_id:notificationId
+    }
+   }
   );
 
+  if(pushError){
+   console.error("Push Function Error:",pushError);
+
+   let detail=pushError.message||"Unknown Function Error";
+
+   if(pushError.context){
+    try{
+     const responseData=await pushError.context.json();
+
+     if(responseData?.error){
+      detail=responseData.error;
+     }
+    }catch(_){}
+   }
+
+   showMessage(
+    "Notification History-তে সফলভাবে সংরক্ষিত হয়েছে।\n"+
+    "কিন্তু Firebase Push পাঠানো যায়নি।\n"+
+    "কারণ: "+detail+
+    "\nNotification ID: "+notificationId,
+    "error"
+   );
+
+  }else if(pushResult?.success){
+
+   showMessage(
+    "Notification তৈরি হয়েছে!\n"+
+    "মোট FCM Token: "+(pushResult.total??0)+
+    "\nPush সফল: "+(pushResult.sent??0)+
+    "\nPush ব্যর্থ: "+(pushResult.failed??0)+
+    "\nNotification ID: "+notificationId,
+    pushResult.failed>0?"error":"success"
+   );
+
+  }else{
+
+   showMessage(
+    "Notification History-তে সংরক্ষিত হয়েছে।\n"+
+    "Push Function থেকে প্রত্যাশিত ফলাফল পাওয়া যায়নি।\n"+
+    JSON.stringify(pushResult)+
+    "\nNotification ID: "+notificationId,
+    "error"
+   );
+  }
+
+  /* RESET INPUTS */
   $("notificationTitle").value="";
   $("notificationBody").value="";
   $("userSearch").value="";
@@ -591,31 +619,32 @@ async function sendNotification(){
 
   await loadHistory();
 
+  setProgress("কাজ সম্পন্ন হয়েছে।",100);
+
  }catch(error){
+  console.error("Notification Error:",error);
 
-  let message="Notification Error: "+error.message;
+  let message=error.message||"অজানা সমস্যা হয়েছে।";
 
-  if(notificationId){
-   const cleanupErrors=await rollbackNotification(
-    notificationId,
-    insertedUserIds
-   );
-
-   if(cleanupErrors.length){
-    message+="\n\nসতর্কতা: অসম্পূর্ণ রেকর্ড মুছে ফেলা সম্পূর্ণ করা যায়নি।";
-    message+="\nAdmin-এর Database পরীক্ষা করা প্রয়োজন।";
-   }else{
-    message+="\nঅসম্পূর্ণ Notification রেকর্ড মুছে ফেলার চেষ্টা করা হয়েছে।";
-   }
+  if(recordsSaved){
+   message=
+    "Notification History-তে সংরক্ষিত হয়েছে।\n"+
+    "Firebase Push পাঠানোর সময় সমস্যা হয়েছে।\n"+
+    message+
+    "\nNotification ID: "+notificationId;
+  }else if(notificationId){
+   message+=
+    "\nNotification ID: "+notificationId+
+    "\nকিছু Recipient সংরক্ষিত হয়ে থাকতে পারে। Database পরীক্ষা করুন।";
   }
 
-  showMessage(message,"error");
+  showMessage("Notification Error:\n"+message,"error");
 
  }finally{
   button.disabled=false;
   button.textContent="📨 SEND NOTIFICATION";
 
-  setTimeout(hideProgress,1200);
+  setTimeout(hideProgress,1500);
  }
 }
 
