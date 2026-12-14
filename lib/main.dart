@@ -25,13 +25,8 @@ Future<void> firebaseMessagingBackgroundHandler(
     'BACKGROUND NOTIFICATION RECEIVED: ${message.messageId}',
   );
 
-  debugPrint(
-    'TITLE: ${message.notification?.title}',
-  );
-
-  debugPrint(
-    'BODY: ${message.notification?.body}',
-  );
+  debugPrint('TITLE: ${message.notification?.title}');
+  debugPrint('BODY: ${message.notification?.body}');
 }
 
 // =========================================
@@ -44,9 +39,7 @@ Future<void> saveFcmTokenToSupabase(String token) async {
     final user = client.auth.currentUser;
 
     if (user == null) {
-      debugPrint(
-        'FCM TOKEN SAVE SKIPPED: USER NOT LOGGED IN',
-      );
+      debugPrint('FCM TOKEN SAVE SKIPPED: USER NOT LOGGED IN');
       return;
     }
 
@@ -78,9 +71,7 @@ Future<void> registerCurrentUserFcmToken() async {
     final user = client.auth.currentUser;
 
     if (user == null) {
-      debugPrint(
-        'FCM REGISTRATION: NO LOGGED IN USER',
-      );
+      debugPrint('FCM REGISTRATION: NO LOGGED IN USER');
       return;
     }
 
@@ -99,33 +90,57 @@ Future<void> registerCurrentUserFcmToken() async {
 }
 
 // =========================================
+// FIREBASE NOTIFICATION LISTENERS
+// =========================================
+
+StreamSubscription<String>? _tokenRefreshSubscription;
+StreamSubscription<RemoteMessage>? _foregroundMessageSubscription;
+StreamSubscription<RemoteMessage>? _openedMessageSubscription;
+
+// =========================================
 // FIREBASE NOTIFICATION INITIALIZATION
 // =========================================
 
-Future<void> initializeFirebaseNotifications() async {
+Future<void> initializeFirebaseNotifications({
+  bool requestPermission = false,
+}) async {
   try {
     final messaging = FirebaseMessaging.instance;
 
-    // Request notification permission
-    final settings = await messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-      provisional: false,
-    );
+    // Permission is requested after the first screen is displayed.
+    if (requestPermission) {
+      final settings = await messaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+        provisional: false,
+      );
 
-    debugPrint(
-      'NOTIFICATION PERMISSION: ${settings.authorizationStatus}',
-    );
+      debugPrint(
+        'NOTIFICATION PERMISSION: '
+        '${settings.authorizationStatus}',
+      );
 
-    // Register token for existing logged-in user
+      if (settings.authorizationStatus ==
+          AuthorizationStatus.authorized) {
+        debugPrint('NOTIFICATIONS ARE AUTHORIZED');
+      } else if (settings.authorizationStatus ==
+          AuthorizationStatus.denied) {
+        debugPrint('NOTIFICATION PERMISSION DENIED');
+      } else {
+        debugPrint('NOTIFICATION PERMISSION NOT DETERMINED');
+      }
+    }
+
+    // Register token for logged-in user.
     await registerCurrentUserFcmToken();
 
-    // Listen for token refresh
-    messaging.onTokenRefresh.listen(
+    // Listen for token refresh.
+    await _tokenRefreshSubscription?.cancel();
+
+    _tokenRefreshSubscription = messaging.onTokenRefresh.listen(
       (newToken) async {
         debugPrint('FCM TOKEN UPDATED');
-
         await saveFcmTokenToSupabase(newToken);
       },
       onError: (error) {
@@ -133,47 +148,35 @@ Future<void> initializeFirebaseNotifications() async {
       },
     );
 
-    // Foreground notification listener
-    FirebaseMessaging.onMessage.listen(
+    // Foreground notification listener.
+    await _foregroundMessageSubscription?.cancel();
+
+    _foregroundMessageSubscription =
+        FirebaseMessaging.onMessage.listen(
       (RemoteMessage message) {
-        debugPrint(
-          'FOREGROUND NOTIFICATION RECEIVED',
-        );
-
-        debugPrint(
-          'TITLE: ${message.notification?.title}',
-        );
-
-        debugPrint(
-          'BODY: ${message.notification?.body}',
-        );
-
-        debugPrint(
-          'DATA: ${message.data}',
-        );
-      },
-    );
-
-    // Notification opened from background
-    FirebaseMessaging.onMessageOpenedApp.listen(
-      (RemoteMessage message) {
-        debugPrint(
-          'NOTIFICATION OPENED FROM BACKGROUND',
-        );
-
+        debugPrint('FOREGROUND NOTIFICATION RECEIVED');
+        debugPrint('TITLE: ${message.notification?.title}');
+        debugPrint('BODY: ${message.notification?.body}');
         debugPrint('DATA: ${message.data}');
       },
     );
 
-    // Notification opened from terminated state
-    final initialMessage =
-        await messaging.getInitialMessage();
+    // Notification opened from background.
+    await _openedMessageSubscription?.cancel();
+
+    _openedMessageSubscription =
+        FirebaseMessaging.onMessageOpenedApp.listen(
+      (RemoteMessage message) {
+        debugPrint('NOTIFICATION OPENED FROM BACKGROUND');
+        debugPrint('DATA: ${message.data}');
+      },
+    );
+
+    // Notification opened from terminated state.
+    final initialMessage = await messaging.getInitialMessage();
 
     if (initialMessage != null) {
-      debugPrint(
-        'APP OPENED FROM TERMINATED NOTIFICATION',
-      );
-
+      debugPrint('APP OPENED FROM TERMINATED NOTIFICATION');
       debugPrint('DATA: ${initialMessage.data}');
     }
   } catch (e, stackTrace) {
@@ -195,9 +198,7 @@ void initializeAuthTokenListener() {
       Supabase.instance.client.auth.onAuthStateChange.listen(
     (data) async {
       if (data.event == AuthChangeEvent.signedIn) {
-        debugPrint(
-          'USER SIGNED IN: REGISTERING FCM TOKEN',
-        );
+        debugPrint('USER SIGNED IN: REGISTERING FCM TOKEN');
 
         await registerCurrentUserFcmToken();
       }
@@ -215,13 +216,13 @@ void initializeAuthTokenListener() {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Supabase initialization
+  // Supabase initialization.
   await Supabase.initialize(
     url: 'https://cuvfoltgtopchiugrbuf.supabase.co',
     anonKey: 'sb_publishable_9Ap4_wNTgEujxZy8wq4sKg_x1IsQd8D',
   );
 
-  // Firebase initialization
+  // Firebase initialization.
   try {
     await Firebase.initializeApp();
 
@@ -229,11 +230,8 @@ Future<void> main() async {
       firebaseMessagingBackgroundHandler,
     );
 
-    // Listen for login events
+    // Listen for login events.
     initializeAuthTokenListener();
-
-    // Initialize Firebase notifications
-    await initializeFirebaseNotifications();
   } catch (e, stackTrace) {
     debugPrint('FIREBASE INITIALIZATION FAILED: $e');
     debugPrint('$stackTrace');
@@ -297,6 +295,8 @@ class _StartupScreenState extends State<StartupScreen>
     with TickerProviderStateMixin {
   bool _showLoading = false;
   bool _finished = false;
+  bool _notificationPermissionRequested = false;
+
   int _progress = 0;
 
   late AnimationController _blurController;
@@ -327,7 +327,35 @@ class _StartupScreenState extends State<StartupScreen>
       duration: const Duration(seconds: 2),
     );
 
+    // Ask notification permission after the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _requestNotificationPermission();
+    });
+
     _initializeStartup();
+  }
+
+  // =========================================
+  // REQUEST NOTIFICATION PERMISSION
+  // =========================================
+
+  Future<void> _requestNotificationPermission() async {
+    if (_notificationPermissionRequested) return;
+
+    _notificationPermissionRequested = true;
+
+    if (!mounted) return;
+
+    try {
+      if (Firebase.apps.isNotEmpty) {
+        await initializeFirebaseNotifications(
+          requestPermission: true,
+        );
+      }
+    } catch (e, stackTrace) {
+      debugPrint('NOTIFICATION PERMISSION REQUEST ERROR: $e');
+      debugPrint('$stackTrace');
+    }
   }
 
   Future<void> _initializeStartup() async {
@@ -359,7 +387,6 @@ class _StartupScreenState extends State<StartupScreen>
 
       if (response is List && response.isEmpty) {
         _image1Url = null;
-
         _image1Error = 'ROW NOT FOUND';
 
         _setDiagnostic(
@@ -411,8 +438,7 @@ class _StartupScreenState extends State<StartupScreen>
       debugPrint('IMAGE 1 KEY: $returnedKey');
       debugPrint('IMAGE 1 VALUE: $returnedValue');
 
-      if (returnedKey?.toString() !=
-          'loading_image_1_url') {
+      if (returnedKey?.toString() != 'loading_image_1_url') {
         _image1Error = 'KEY MISMATCH';
 
         _setDiagnostic(
@@ -522,9 +548,7 @@ class _StartupScreenState extends State<StartupScreen>
       debugPrint('IMAGE 1 HTTP REQUEST: $url');
 
       client = HttpClient();
-
-      client.connectionTimeout =
-          const Duration(seconds: 20);
+      client.connectionTimeout = const Duration(seconds: 20);
 
       final request = await client.getUrl(Uri.parse(url));
 
@@ -540,8 +564,7 @@ class _StartupScreenState extends State<StartupScreen>
       final statusCode = response.statusCode;
 
       final contentType =
-          response.headers.contentType?.toString() ??
-              'Unknown';
+          response.headers.contentType?.toString() ?? 'Unknown';
 
       debugPrint('IMAGE 1 HTTP STATUS: $statusCode');
       debugPrint('IMAGE 1 CONTENT TYPE: $contentType');
@@ -575,9 +598,7 @@ class _StartupScreenState extends State<StartupScreen>
 
       final imageBytes = Uint8List.fromList(bytes);
 
-      debugPrint(
-        'IMAGE 1 BYTE COUNT: ${imageBytes.length}',
-      );
+      debugPrint('IMAGE 1 BYTE COUNT: ${imageBytes.length}');
 
       if (imageBytes.isEmpty) {
         _image1Error = 'EMPTY IMAGE RESPONSE';
@@ -662,9 +683,7 @@ class _StartupScreenState extends State<StartupScreen>
 
         if (key == 'loading_image_2_url') {
           _image2Url =
-              (value != null && value.isNotEmpty)
-                  ? value
-                  : null;
+              (value != null && value.isNotEmpty) ? value : null;
         } else if (key == 'loading_blur_seconds') {
           _blurSeconds = _parseSeconds(value, 2);
         } else if (key == 'loading_clear_seconds') {
@@ -695,7 +714,7 @@ class _StartupScreenState extends State<StartupScreen>
   }
 
   int _parseSeconds(dynamic value, int fallback) {
-    final parsed = int.tryParse(value.toString());
+    final parsed = int.tryParse(value?.toString() ?? '');
 
     if (parsed == null || parsed < 0) {
       return fallback;
@@ -739,8 +758,7 @@ class _StartupScreenState extends State<StartupScreen>
       });
     } else {
       final interval = Duration(
-        milliseconds:
-            (_progressSeconds * 1000 / 100).round(),
+        milliseconds: (_progressSeconds * 1000 / 100).round(),
       );
 
       for (int value = 1; value <= 100; value++) {
@@ -836,9 +854,7 @@ class _StartupScreenState extends State<StartupScreen>
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
-                showSpinner
-                    ? Icons.sync
-                    : Icons.error_outline,
+                showSpinner ? Icons.sync : Icons.error_outline,
                 color: showSpinner
                     ? const Color(0xFF27D66B)
                     : const Color(0xFFFF5252),
@@ -1045,8 +1061,9 @@ class _StartupScreenState extends State<StartupScreen>
                       child: Align(
                         alignment: Alignment.centerLeft,
                         child: AnimatedContainer(
-                          duration:
-                              const Duration(milliseconds: 250),
+                          duration: const Duration(
+                            milliseconds: 250,
+                          ),
                           curve: Curves.easeOut,
                           width:
                               MediaQuery.of(context).size.width *
@@ -1054,8 +1071,7 @@ class _StartupScreenState extends State<StartupScreen>
                           height: 12,
                           decoration: BoxDecoration(
                             color: const Color(0xFF27D66B),
-                            borderRadius:
-                                BorderRadius.circular(30),
+                            borderRadius: BorderRadius.circular(30),
                             boxShadow: const [
                               BoxShadow(
                                 color: Color(0xFF27D66B),
