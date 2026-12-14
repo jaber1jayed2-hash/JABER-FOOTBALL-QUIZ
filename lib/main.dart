@@ -10,6 +10,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import 'screens/app_shell.dart';
+import 'screens/entry_screen.dart';
 
 // =========================================
 // FIREBASE BACKGROUND NOTIFICATION HANDLER
