@@ -27,87 +27,188 @@ jobs:
           channel: stable
           cache: true
 
+      # Create Android project with the exact Firebase package name.
       - name: Create Android project files
-        run: flutter create --platforms=android --org com.jaber.footballquiz .
+        run: |
+          flutter create \
+            --platforms=android \
+            --org com.jaber \
+            --project-name footballquiz \
+            .
 
+      # Ensure Android Gradle repositories are available.
       - name: Fix Gradle Plugin Repositories
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
 
-          paths = [
+          candidates = [
               Path("android/settings.gradle.kts"),
               Path("android/settings.gradle")
           ]
 
-          path = next((p for p in paths if p.exists()), None)
+          path = next((p for p in candidates if p.exists()), None)
 
           if path is None:
-              raise Exception("Android settings.gradle file not found.")
+              raise Exception("Android settings.gradle not found.")
 
           content = path.read_text()
 
-          start = content.find("pluginManagement")
+          match = re.search(r'pluginManagement\s*\{', content)
 
-          if start == -1:
+          if not match:
               raise Exception("pluginManagement block not found.")
 
-          repo_start = content.find("repositories", start)
-
-          if repo_start == -1:
-              raise Exception("pluginManagement repositories block not found.")
-
-          brace_start = content.find("{", repo_start)
-
-          if brace_start == -1:
-              raise Exception("Repositories opening brace not found.")
-
+          opening = content.find("{", match.start())
           depth = 0
-          brace_end = -1
+          closing = -1
 
-          for i in range(brace_start, len(content)):
+          for i in range(opening, len(content)):
               if content[i] == "{":
                   depth += 1
               elif content[i] == "}":
                   depth -= 1
                   if depth == 0:
-                      brace_end = i
+                      closing = i
                       break
 
-          if brace_end == -1:
-              raise Exception("Repositories block is incomplete.")
+          if closing == -1:
+              raise Exception("Invalid pluginManagement block.")
 
-          block = content[brace_start + 1:brace_end]
+          block = content[opening + 1:closing]
 
-          required = [
-              "google()",
-              "mavenCentral()",
-              "gradlePluginPortal()"
-          ]
+          repositories_match = re.search(r'repositories\s*\{', block)
 
-          for repository in required:
-              if repository not in block:
-                  block += "\n        " + repository
+          if not repositories_match:
+              repositories = """
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+              """
+              block = "\n" + repositories + "\n" + block
+          else:
+              repo_open = block.find("{", repositories_match.start())
+              depth = 0
+              repo_close = -1
+
+              for i in range(repo_open, len(block)):
+                  if block[i] == "{":
+                      depth += 1
+                  elif block[i] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          repo_close = i
+                          break
+
+              if repo_close == -1:
+                  raise Exception("Invalid plugin repositories block.")
+
+              repo_block = block[repo_open + 1:repo_close]
+
+              for repository in [
+                  "google()",
+                  "mavenCentral()",
+                  "gradlePluginPortal()"
+              ]:
+                  if repository not in repo_block:
+                      repo_block += "\n        " + repository
+
+              block = (
+                  block[:repo_open + 1]
+                  + repo_block
+                  + "\n    "
+                  + block[repo_close:]
+              )
 
           content = (
-              content[:brace_start + 1]
+              content[:opening + 1]
               + block
-              + "\n    "
-              + content[brace_end:]
+              + "\n"
+              + content[closing:]
           )
 
           path.write_text(content)
 
-          print("Gradle Plugin repositories configured:")
-          print("Google, Maven Central, Gradle Plugin Portal")
+          print("Gradle plugin repositories configured.")
           PY
 
-      - name: Configure Firebase Android
+      # Configure exact Android namespace and application ID.
+      - name: Fix Android Application ID and Namespace
         run: |
           python3 - <<'PY'
           import re
-          import shutil
+          from pathlib import Path
+
+          candidates = [
+              Path("android/app/build.gradle.kts"),
+              Path("android/app/build.gradle")
+          ]
+
+          path = next((p for p in candidates if p.exists()), None)
+
+          if path is None:
+              raise Exception("Android app Gradle file not found.")
+
+          content = path.read_text()
+
+          if path.name.endswith(".kts"):
+              namespace_pattern = r'namespace\s*=\s*"[^"]*"'
+              app_id_pattern = r'applicationId\s*=\s*"[^"]*"'
+
+              namespace_replacement = 'namespace = "com.jaber.footballquiz"'
+              app_id_replacement = 'applicationId = "com.jaber.footballquiz"'
+          else:
+              namespace_pattern = r'namespace\s+["\'][^"\']*["\']'
+              app_id_pattern = r'applicationId\s+["\'][^"\']*["\']'
+
+              namespace_replacement = 'namespace "com.jaber.footballquiz"'
+              app_id_replacement = 'applicationId "com.jaber.footballquiz"'
+
+          def set_or_insert(content, pattern, replacement, block_name):
+              if re.search(pattern, content):
+                  return re.sub(pattern, replacement, content, count=1)
+
+              match = re.search(block_name + r'\s*\{', content)
+
+              if not match:
+                  raise Exception(block_name + " block not found.")
+
+              return (
+                  content[:match.end()]
+                  + "\n        "
+                  + replacement
+                  + content[match.end():]
+              )
+
+          content = set_or_insert(
+              content,
+              namespace_pattern,
+              namespace_replacement,
+              "android"
+          )
+
+          content = set_or_insert(
+              content,
+              app_id_pattern,
+              app_id_replacement,
+              "defaultConfig"
+          )
+
+          path.write_text(content)
+
+          print("Namespace: com.jaber.footballquiz")
+          print("Application ID: com.jaber.footballquiz")
+          PY
+
+      # Verify Firebase configuration before Gradle build.
+      - name: Configure Firebase Android
+        run: |
+          python3 - <<'PY'
           import json
+          import shutil
           from pathlib import Path
 
           source = Path("google-services.json")
@@ -116,10 +217,7 @@ jobs:
           if not source.exists():
               raise Exception("google-services.json not found in repository root.")
 
-          destination.parent.mkdir(parents=True, exist_ok=True)
-          shutil.copy2(source, destination)
-
-          data = json.loads(destination.read_text())
+          data = json.loads(source.read_text())
 
           clients = data.get("client", [])
 
@@ -130,8 +228,18 @@ jobs:
               for item in clients
           ]
 
-          if "com.jaber.footballquiz" not in package_names:
-              raise Exception("Firebase package name does not match com.jaber.footballquiz.")
+          expected = "com.jaber.footballquiz"
+
+          if expected not in package_names:
+              raise Exception(
+                  "Firebase package mismatch. Expected "
+                  + expected
+                  + ", found: "
+                  + str(package_names)
+              )
+
+          destination.parent.mkdir(parents=True, exist_ok=True)
+          shutil.copy2(source, destination)
 
           settings = Path("android/settings.gradle.kts")
           app_gradle = Path("android/app/build.gradle.kts")
@@ -142,46 +250,42 @@ jobs:
           if not app_gradle.exists():
               app_gradle = Path("android/app/build.gradle")
 
-          if not settings.exists() or not app_gradle.exists():
-              raise Exception("Android Gradle files not found.")
+          if settings.name.endswith(".kts"):
+              settings_line = (
+                  'id("com.google.gms.google-services") '
+                  'version "4.4.2" apply false'
+              )
+              app_line = 'id("com.google.gms.google-services")'
+          else:
+              settings_line = (
+                  "id 'com.google.gms.google-services' "
+                  "version '4.4.2' apply false"
+              )
+              app_line = "id 'com.google.gms.google-services'"
 
-          def add_to_plugins(path, line, plugin_id):
+          def add_plugin(path, line, plugin_id):
               content = path.read_text()
 
               if plugin_id in content:
-                  print("Already configured:", plugin_id)
                   return
 
-              match = re.search(r'\bplugins\s*\{', content)
+              match = __import__("re").search(r'\bplugins\s*\{', content)
 
               if not match:
                   raise Exception("Plugins block not found in " + str(path))
 
               position = match.end()
-
-              content = (
-                  content[:position]
-                  + "\n    "
-                  + line
-                  + content[position:]
-              )
-
+              content = content[:position] + "\n    " + line + content[position:]
               path.write_text(content)
 
-          if settings.name.endswith(".kts"):
-              settings_line = 'id("com.google.gms.google-services") version "4.4.2" apply false'
-              app_line = 'id("com.google.gms.google-services")'
-          else:
-              settings_line = "id 'com.google.gms.google-services' version '4.4.2' apply false"
-              app_line = "id 'com.google.gms.google-services'"
+          add_plugin(settings, settings_line, "com.google.gms.google-services")
+          add_plugin(app_gradle, app_line, "com.google.gms.google-services")
 
-          add_to_plugins(settings, settings_line, "com.google.gms.google-services")
-          add_to_plugins(app_gradle, app_line, "com.google.gms.google-services")
-
-          print("Firebase configuration completed.")
+          print("Firebase configuration verified and copied.")
           PY
 
-      - name: Add Internet and Notification Permissions and Deep Link
+      # Add Internet, Notification permission and existing deep link.
+      - name: Configure Android Manifest
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -189,7 +293,7 @@ jobs:
           path = Path("android/app/src/main/AndroidManifest.xml")
 
           if not path.exists():
-              raise Exception("AndroidManifest.xml was not generated.")
+              raise Exception("AndroidManifest.xml not found.")
 
           content = path.read_text()
 
@@ -242,6 +346,7 @@ jobs:
           print("Deep link configured.")
           PY
 
+      # Ensure target SDK supports Android 13 notification permission.
       - name: Configure Android Target SDK
         run: |
           python3 - <<'PY'
@@ -302,11 +407,10 @@ jobs:
                   )
 
           else:
-              raise Exception("Android app Gradle file not found.")
+              raise Exception("Android Gradle file not found.")
 
           path.write_text(content)
-
-          print("Android Target SDK configured to at least API 33.")
+          print("Target SDK configured.")
           PY
 
       - name: Apply Admin App Name to Android Launcher
@@ -378,8 +482,7 @@ jobs:
 
           manifest.write_text(content)
 
-          print("Android Launcher Name configured successfully.")
-          print("App Name:", app_name)
+          print("Launcher name configured:", app_name)
           PY
 
       - name: Configure Android Release Lint
@@ -442,7 +545,7 @@ jobs:
               }
           )
 
-          with urllib.request.urlopen(req) as response:
+          with urllib.request.urlopen(req, timeout=30) as response:
               data = json.loads(response.read().decode())
 
           if not data or not data[0].get("value"):
@@ -472,6 +575,42 @@ jobs:
             adaptive_icon_foreground: "assets/app_icon.png"
           EOF
           dart run flutter_launcher_icons
+
+      - name: Verify Android Package and Firebase
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          expected = "com.jaber.footballquiz"
+
+          gradle = Path("android/app/build.gradle.kts")
+
+          if not gradle.exists():
+              gradle = Path("android/app/build.gradle")
+
+          content = gradle.read_text()
+
+          if expected not in content:
+              raise Exception("Android package name verification failed.")
+
+          firebase = json.loads(
+              Path("android/app/google-services.json").read_text()
+          )
+
+          names = [
+              c.get("client_info", {})
+               .get("android_client_info", {})
+               .get("package_name")
+              for c in firebase.get("client", [])
+          ]
+
+          if expected not in names:
+              raise Exception("Firebase package name verification failed.")
+
+          print("Android and Firebase package names match.")
+          PY
 
       - name: Build APK
         run: flutter build apk --release
