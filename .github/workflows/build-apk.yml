@@ -35,22 +35,17 @@ jobs:
           python3 - <<'PY'
           import re
           import shutil
+          import json
           from pathlib import Path
 
           source = Path("google-services.json")
           destination = Path("android/app/google-services.json")
 
           if not source.exists():
-              raise Exception(
-                  "google-services.json not found in repository root."
-              )
+              raise Exception("google-services.json not found in repository root.")
 
           destination.parent.mkdir(parents=True, exist_ok=True)
           shutil.copy2(source, destination)
-
-          print("Firebase configuration copied.")
-
-          import json
 
           data = json.loads(destination.read_text())
 
@@ -63,10 +58,7 @@ jobs:
           ]
 
           if "com.jaber.footballquiz" not in package_names:
-              raise Exception(
-                  "Firebase package name does not match "
-                  "com.jaber.footballquiz"
-              )
+              raise Exception("Firebase package name does not match com.jaber.footballquiz")
 
           settings = Path("android/settings.gradle.kts")
           app_gradle = Path("android/app/build.gradle.kts")
@@ -80,69 +72,64 @@ jobs:
           if not settings.exists() or not app_gradle.exists():
               raise Exception("Android Gradle files not found.")
 
-          def add_to_plugins(path, line):
+          def add_to_plugins(path, line, plugin_id):
               content = path.read_text()
 
-              if line.split("(")[0] in content:
-                  print("Already configured:", line)
+              if plugin_id in content:
+                  print("Already configured:", plugin_id)
                   return
 
               match = re.search(r'\bplugins\s*\{', content)
 
               if not match:
-                  raise Exception(
-                      "Plugins block not found in " + str(path)
-                  )
+                  raise Exception("Plugins block not found in " + str(path))
 
               position = match.end()
-
-              content = (
-                  content[:position]
-                  + "\n    "
-                  + line
-                  + content[position:]
-              )
-
+              content = content[:position] + "\n    " + line + content[position:]
               path.write_text(content)
-              print("Configured:", path)
 
           is_kts = settings.name.endswith(".kts")
 
           if is_kts:
-              settings_line = (
-                  'id("com.google.gms.google-services") '
-                  'version "4.4.2" apply false'
-              )
+              settings_line = 'id("com.google.gms.google-services") version "4.4.2" apply false'
               app_line = 'id("com.google.gms.google-services")'
           else:
-              settings_line = (
-                  "id 'com.google.gms.google-services' "
-                  "version '4.4.2' apply false"
-              )
+              settings_line = "id 'com.google.gms.google-services' version '4.4.2' apply false"
               app_line = "id 'com.google.gms.google-services'"
 
-          add_to_plugins(settings, settings_line)
-          add_to_plugins(app_gradle, app_line)
+          add_to_plugins(settings, settings_line, "com.google.gms.google-services")
+          add_to_plugins(app_gradle, app_line, "com.google.gms.google-services")
 
-          print("Firebase Gradle configuration completed.")
+          print("Firebase configuration completed.")
           PY
 
-      - name: Add Internet Permission and Deep Link
+      - name: Configure Android Permissions and Deep Link
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
 
           path = Path("android/app/src/main/AndroidManifest.xml")
+
+          if not path.exists():
+              raise Exception("AndroidManifest.xml was not generated.")
+
           content = path.read_text()
 
-          permission = '    <uses-permission android:name="android.permission.INTERNET" />\n'
+          permissions = [
+              '    <uses-permission android:name="android.permission.INTERNET" />',
+              '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />'
+          ]
 
-          if "android.permission.INTERNET" not in content:
-              content = content.replace(
-                  "<application",
-                  permission + "    <application",
-                  1
-              )
+          for permission in permissions:
+              permission_name = re.search(r'android:name="([^"]+)"', permission).group(1)
+
+              if permission_name not in content:
+                  content = content.replace(
+                      "<application",
+                      permission + "\n    <application",
+                      1
+                  )
 
           deep_link = '''
                   <intent-filter>
@@ -155,10 +142,14 @@ jobs:
 
           if 'android:scheme="jaberquiz"' not in content:
               activity_start = content.find("<activity")
+
+              if activity_start == -1:
+                  raise Exception("MainActivity not found.")
+
               activity_end = content.find("</activity>", activity_start)
 
-              if activity_start == -1 or activity_end == -1:
-                  raise Exception("MainActivity not found")
+              if activity_end == -1:
+                  raise Exception("MainActivity closing tag not found.")
 
               content = (
                   content[:activity_end]
@@ -168,7 +159,74 @@ jobs:
               )
 
           path.write_text(content)
-          print("Manifest configured successfully.")
+
+          print("Internet permission configured.")
+          print("Notification permission configured.")
+          print("Deep link configured.")
+          PY
+
+      - name: Configure Android Target SDK
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle.kts")
+
+          if path.exists():
+              content = path.read_text()
+
+              pattern = r'targetSdk\s*=\s*flutter\.targetSdkVersion'
+
+              if re.search(pattern, content):
+                  content = re.sub(
+                      pattern,
+                      'targetSdk = maxOf(flutter.targetSdkVersion, 33)',
+                      content,
+                      count=1
+                  )
+              elif not re.search(r'targetSdk\s*=', content):
+                  match = re.search(r'defaultConfig\s*\{', content)
+
+                  if not match:
+                      raise Exception("defaultConfig block not found.")
+
+                  content = (
+                      content[:match.end()]
+                      + '\n        targetSdk = 33'
+                      + content[match.end():]
+                  )
+
+              path.write_text(content)
+
+          else:
+              path = Path("android/app/build.gradle")
+              content = path.read_text()
+
+              pattern = r'targetSdkVersion\s+flutter\.targetSdkVersion'
+
+              if re.search(pattern, content):
+                  content = re.sub(
+                      pattern,
+                      'targetSdkVersion Math.max(flutter.targetSdkVersion, 33)',
+                      content,
+                      count=1
+                  )
+              elif not re.search(r'targetSdkVersion\s+', content):
+                  match = re.search(r'defaultConfig\s*\{', content)
+
+                  if not match:
+                      raise Exception("defaultConfig block not found.")
+
+                  content = (
+                      content[:match.end()]
+                      + '\n        targetSdkVersion 33'
+                      + content[match.end():]
+                  )
+
+              path.write_text(content)
+
+          print("Android Target SDK configured to at least API 33.")
           PY
 
       - name: Apply Admin App Name to Android Launcher
@@ -220,7 +278,6 @@ jobs:
               raise Exception("Android application tag not found.")
 
           application_tag = match.group(0)
-
           label_attribute = "android:label=" + quoteattr(app_name)
 
           if re.search(r'\bandroid:label\s*=\s*"[^"]*"', application_tag):
@@ -256,7 +313,7 @@ jobs:
               path = Path("android/app/build.gradle")
 
           if not path.exists():
-              raise Exception("Android Gradle file not found")
+              raise Exception("Android Gradle file not found.")
 
           content = path.read_text()
 
@@ -309,19 +366,19 @@ jobs:
               data = json.loads(response.read().decode())
 
           if not data or not data[0].get("value"):
-              raise Exception("Admin App Icon URL not found")
+              raise Exception("Admin App Icon URL not found.")
 
           image_url = data[0]["value"]
 
           if not image_url.startswith(base + "/storage/v1/object/public/"):
-              raise Exception("Invalid App Icon URL")
+              raise Exception("Invalid App Icon URL.")
 
           urllib.request.urlretrieve(image_url, "assets/app_icon.png")
 
           if Path("assets/app_icon.png").stat().st_size == 0:
-              raise Exception("Downloaded icon is empty")
+              raise Exception("Downloaded icon is empty.")
 
-          print("Admin App Icon downloaded successfully")
+          print("Admin App Icon downloaded successfully.")
           PY
 
       - name: Generate Android App Icon
