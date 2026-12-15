@@ -15,6 +15,7 @@ import 'profile_photo_screen.dart';
 import 'leaderboard_screen.dart';
 import 'one_vs_one_main_screen.dart';
 import 'notification_screen.dart';
+import 'entry_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
