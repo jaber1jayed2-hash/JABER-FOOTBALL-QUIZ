@@ -9,91 +9,58 @@
 
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;padding:14px;background:#080d0b;color:#fff;
- font-family:Arial,sans-serif
-}
+body{margin:0;padding:14px;background:#080d0b;color:#fff;font-family:Arial,sans-serif}
 .container{max-width:950px;margin:auto}
 h1,h2,h3{color:#27d66b}
 h1{font-size:24px}
-.card{
- background:#151d18;border:1px solid #26382c;
- border-radius:13px;padding:17px;margin:15px 0
-}
-label{
- display:block;color:#c9d8cd;font-size:14px;
- margin:14px 0 6px
-}
-input,select,textarea{
- width:100%;padding:13px;margin:5px 0;
- border-radius:8px;border:1px solid #34483a;
- background:#0b120e;color:white;font-size:15px
-}
+.card{background:#151d18;border:1px solid #26382c;border-radius:13px;padding:17px;margin:15px 0}
+label{display:block;color:#c9d8cd;font-size:14px;margin:14px 0 6px}
+input,select,textarea{width:100%;padding:13px;margin:5px 0;border-radius:8px;border:1px solid #34483a;background:#0b120e;color:white;font-size:15px}
 textarea{min-height:130px;resize:vertical}
-button{
- border:0;border-radius:8px;padding:12px 16px;
- background:#27d66b;color:#06150b;
- font-weight:bold;font-size:14px;cursor:pointer
-}
+button{border:0;border-radius:8px;padding:12px 16px;background:#27d66b;color:#06150b;font-weight:bold;font-size:14px;cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}
 .secondary{background:#35443a;color:white}
-.option{
- display:flex;align-items:flex-start;gap:12px;
- background:#0d1510;border:1px solid #304536;
- padding:14px;border-radius:10px;margin:10px 0;
- cursor:pointer
-}
+.danger{background:#a52d2d;color:white}
+.option{display:flex;align-items:flex-start;gap:12px;background:#0d1510;border:1px solid #304536;padding:14px;border-radius:10px;margin:10px 0;cursor:pointer}
 .option input{width:auto;margin:4px 0;accent-color:#27d66b}
 .option strong{display:block;color:#fff;margin-bottom:5px}
 .option small{color:#aabaae;line-height:1.5}
-.number{
- min-width:30px;height:30px;border-radius:8px;
- display:flex;align-items:center;justify-content:center;
- background:#27d66b;color:#06150b;font-weight:bold
-}
+.number{min-width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:#27d66b;color:#06150b;font-weight:bold}
 .hidden{display:none!important}
-#message{
- display:none;padding:13px;border-radius:8px;
- margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere
-}
+#message{display:none;padding:13px;border-radius:8px;margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .success{background:#123c25;color:#9cffb8}
 .error{background:#4a1919;color:#ffb4b4}
-.note{
- background:#1b3022;padding:12px;border-radius:8px;
- color:#c8ddce;font-size:13px;line-height:1.6
-}
-.history-item{
- background:#0d1510;border:1px solid #304536;
- padding:13px;border-radius:9px;margin:10px 0
-}
+.note{background:#1b3022;padding:12px;border-radius:8px;color:#c8ddce;font-size:13px;line-height:1.6}
+.history-item{background:#0d1510;border:1px solid #304536;padding:13px;border-radius:9px;margin:10px 0}
 .meta{font-size:12px;color:#9eafa3;margin-top:7px;line-height:1.7}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .actions button{flex:1}
-.progress{
- height:7px;background:#26382c;border-radius:20px;
- overflow:hidden;margin-top:12px
-}
-.progress-bar{
- height:100%;width:0;background:#27d66b;
- transition:width .2s
-}
+.progress{height:7px;background:#26382c;border-radius:20px;overflow:hidden;margin-top:12px}
+.progress-bar{height:100%;width:0;background:#27d66b;transition:width .2s}
 .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
 .tab-btn{flex:1;min-width:150px;background:#26382c;color:#fff}
 .tab-btn.active{background:#27d66b;color:#06150b}
-.tab-panel{display:none}.tab-panel.active{display:block}
+.tab-panel{display:none}
+.tab-panel.active{display:block}
 .poll-option-row{display:flex;gap:8px;align-items:center;margin:8px 0}
-.poll-option-row input{flex:1}.poll-option-row button{flex:0 0 auto}
+.poll-option-row input{flex:1}
+.poll-option-row button{flex:0 0 auto}
 .poll-item{background:#0d1510;border:1px solid #304536;padding:13px;border-radius:9px;margin:12px 0}
 .result-row{background:#17251c;padding:10px;border-radius:8px;margin:10px 0}
 .result-bar{height:8px;background:#34483a;border-radius:20px;overflow:hidden;margin-top:6px}
 .result-bar span{display:block;height:100%;background:#27d66b}
 .voter-row{padding:8px;border-bottom:1px solid #26382c;font-size:13px}
-.stat-grid{display:flex;gap:8px;flex-wrap:wrap}.stat-box{background:#17251c;padding:10px;border-radius:8px;min-width:120px}
+.stat-grid{display:flex;gap:8px;flex-wrap:wrap}
+.stat-box{background:#17251c;padding:10px;border-radius:8px;min-width:120px}
 .stat-box b{display:block;color:#27d66b;font-size:20px}
+.history-actions{display:flex;gap:8px;margin-top:12px}
+.history-actions button{flex:1}
+.deleted-note{color:#ffb4b4;font-size:12px}
 @media(max-width:600px){
  body{padding:9px}
  h1{font-size:21px}
  .card{padding:13px}
+ .history-actions{flex-direction:column}
 }
 </style>
 </head>
@@ -113,7 +80,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <button type="button" class="tab-btn active" data-tab="sendPanel">📢 Notification & Poll</button>
  <button type="button" class="tab-btn" data-tab="pollPanel">📊 Poll Results & Voters</button>
 </div>
+
 <section id="sendPanel" class="tab-panel active">
+
 <div class="card">
  <h2>📢 Send Notification</h2>
 
@@ -164,26 +133,28 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <hr style="border:0;border-top:1px solid #304536;margin:20px 0">
 
  <label>Notification Title *</label>
- <input id="notificationTitle" maxlength="120"
-        placeholder="যেমন: নতুন Tournament শুরু হয়েছে">
+ <input id="notificationTitle" maxlength="120" placeholder="যেমন: নতুন Tournament শুরু হয়েছে">
 
  <label>Notification Message *</label>
- <textarea id="notificationBody" maxlength="2000"
-           placeholder="আপনার Notification Message লিখুন..."></textarea>
+ <textarea id="notificationBody" maxlength="2000" placeholder="আপনার Notification Message লিখুন..."></textarea>
 
  <div class="card" style="background:#101912;margin:16px 0">
   <label style="display:flex;align-items:center;gap:10px;margin-top:0">
    <input id="enablePoll" type="checkbox">
    <strong>এই Notification-এর সঙ্গে Poll যুক্ত করুন (ঐচ্ছিক)</strong>
   </label>
+
   <div id="pollCreateBox" class="hidden">
    <label>Poll Question *</label>
    <textarea id="pollQuestion" maxlength="500" style="min-height:75px" placeholder="আপনার প্রশ্ন লিখুন..."></textarea>
+
    <label>Poll Options (কমপক্ষে ২টি)</label>
    <div id="pollOptions"></div>
    <button id="addPollOption" type="button" class="secondary">＋ Add Option</button>
+
    <label>Poll শেষ হওয়ার তারিখ ও সময় *</label>
    <input id="pollEndsAt" type="datetime-local">
+
    <div class="note">Poll চালু না করলে এটি সাধারণ Notification হিসেবেই পাঠানো হবে। একজন ব্যবহারকারী একটি Poll-এ একবারই ভোট দিতে পারবেন এবং ভোট দেওয়ার পর ফলাফল দেখতে পারবেন।</div>
   </div>
  </div>
@@ -211,12 +182,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <div class="card">
  <h2>📋 Notification History</h2>
+ <p class="note">Remove করলে Notification সব ব্যবহারকারীর App History থেকে লুকানো হবে। Database-এর মূল রেকর্ড এবং Poll-এর ভোট সংরক্ষিত থাকবে।</p>
  <button id="refreshHistory" type="button" class="secondary">🔄 Refresh</button>
- <div id="historyList" style="margin-top:12px">
-  Notification History লোড হচ্ছে...
- </div>
+ <div id="historyList" style="margin-top:12px">Notification History লোড হচ্ছে...</div>
 </div>
+
 </section>
+
 <section id="pollPanel" class="tab-panel">
  <div class="card">
   <h2>📊 Poll Results & Voters</h2>
@@ -236,8 +208,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 const SUPABASE_URL="https://cuvfoltgtopchiugrbuf.supabase.co";
 const SUPABASE_KEY="sb_publishable_9Ap4_wNTgEujxZy8wq4sKg_x1IsQd8D";
 
-/* EDGE FUNCTION NAME */
-const PUSH_FUNCTION_NAME = "super-function";
+/* EXISTING PUSH FUNCTION */
+const PUSH_FUNCTION_NAME="send-push-notification";
 
 const db=window.supabase.createClient(
  SUPABASE_URL,
@@ -253,7 +225,6 @@ const db=window.supabase.createClient(
 
 const $=id=>document.getElementById(id);
 
-/* MAIN TABS - ভবিষ্যতে আরও Tab যোগ করা যাবে */
 document.querySelectorAll(".tab-btn").forEach(button=>{
  button.addEventListener("click",()=>{
   document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b===button));
@@ -268,8 +239,8 @@ const INSERT_BATCH_SIZE=300;
 let currentUser=null;
 let users=[];
 let tournaments=[];
+let pollOptionNumber=0;
 
-/* MESSAGE */
 function showMessage(text,type="success"){
  const box=$("message");
  box.textContent=text;
@@ -294,23 +265,15 @@ function escapeHTML(value){
 
 function dateText(value){
  if(!value)return "তারিখ নেই";
-
  const date=new Date(value);
-
  if(Number.isNaN(date.getTime()))return "তারিখ নেই";
-
- return date.toLocaleString("bn-BD",{
-  dateStyle:"medium",
-  timeStyle:"short"
- });
+ return date.toLocaleString("bn-BD",{dateStyle:"medium",timeStyle:"short"});
 }
 
-/* PROGRESS */
 function setProgress(text,percent){
  $("sendProgress").classList.remove("hidden");
  $("progressText").textContent=text;
- $("progressBar").style.width=
-  Math.max(0,Math.min(100,percent))+"%";
+ $("progressBar").style.width=Math.max(0,Math.min(100,percent))+"%";
 }
 
 function hideProgress(){
@@ -318,27 +281,20 @@ function hideProgress(){
  $("progressBar").style.width="0";
 }
 
-/* PAGINATION HELPER */
 async function fetchAllRows(queryBuilder){
  let allRows=[];
  let from=0;
 
  while(true){
-  const {data,error}=await queryBuilder.range(
-   from,
-   from+PAGE_SIZE-1
-  );
-
+  const {data,error}=await queryBuilder.range(from,from+PAGE_SIZE-1);
   if(error)throw error;
 
   const rows=data||[];
   allRows=allRows.concat(rows);
 
   if(rows.length<PAGE_SIZE)break;
-
   from+=PAGE_SIZE;
  }
-
  return allRows;
 }
 
@@ -346,7 +302,6 @@ async function fetchAllRows(queryBuilder){
 async function checkAdmin(){
  try{
   const {data:{session},error:sessionError}=await db.auth.getSession();
-
   if(sessionError)throw sessionError;
 
   if(!session){
@@ -356,8 +311,7 @@ async function checkAdmin(){
 
   currentUser=session.user;
 
-  const {data,error}=await db
-   .from("admin_users")
+  const {data,error}=await db.from("admin_users")
    .select("user_id")
    .eq("user_id",currentUser.id)
    .maybeSingle();
@@ -371,7 +325,6 @@ async function checkAdmin(){
 
   $("loading").classList.add("hidden");
   $("main").classList.remove("hidden");
-
   return true;
 
  }catch(error){
@@ -386,13 +339,9 @@ async function loadUsers(){
 
  try{
   users=await fetchAllRows(
-   db.from("profiles")
-    .select("id,display_name")
-    .order("display_name")
+   db.from("profiles").select("id,display_name").order("display_name")
   );
-
   renderUsers(users);
-
  }catch(error){
   $("userSelect").innerHTML='<option value="">User Load Error</option>';
   showMessage("User Load Error: "+error.message,"error");
@@ -402,64 +351,43 @@ async function loadUsers(){
 function renderUsers(list){
  $("userSelect").innerHTML=
   '<option value="">User নির্বাচন করুন</option>'+
-  list.map(user=>
-   `<option value="${escapeHTML(user.id)}">
-    ${escapeHTML(user.display_name||"নাম নেই")}
-   </option>`
-  ).join("");
+  list.map(user=>`<option value="${escapeHTML(user.id)}">${escapeHTML(user.display_name||"নাম নেই")}</option>`).join("");
 }
 
-/* USER SEARCH */
 $("userSearch").addEventListener("input",()=>{
  const search=$("userSearch").value.trim().toLowerCase();
-
- const filtered=users.filter(user=>
-  String(user.display_name||"").toLowerCase().includes(search)
- );
-
- renderUsers(filtered);
+ renderUsers(users.filter(user=>String(user.display_name||"").toLowerCase().includes(search)));
 });
 
 /* LOAD TOURNAMENTS */
 async function loadTournaments(){
- $("tournamentSelect").innerHTML=
-  '<option value="">লোড হচ্ছে...</option>';
+ $("tournamentSelect").innerHTML='<option value="">লোড হচ্ছে...</option>';
 
  try{
-  const {data,error}=await db
-   .from("tournaments")
+  const {data,error}=await db.from("tournaments")
    .select("id,title,status")
    .order("created_at",{ascending:false});
 
   if(error)throw error;
-
   tournaments=data||[];
 
   $("tournamentSelect").innerHTML=
    '<option value="">Tournament নির্বাচন করুন</option>'+
-   tournaments.map(t=>
-    `<option value="${escapeHTML(t.id)}">
-     ${escapeHTML(t.title||"নাম নেই")} (${escapeHTML(t.status||"")})
-    </option>`
-   ).join("");
+   tournaments.map(t=>`<option value="${escapeHTML(t.id)}">${escapeHTML(t.title||"নাম নেই")} (${escapeHTML(t.status||"")})</option>`).join("");
 
  }catch(error){
-  $("tournamentSelect").innerHTML=
-   '<option value="">Tournament Load Error</option>';
+  $("tournamentSelect").innerHTML='<option value="">Tournament Load Error</option>';
   showMessage("Tournament Load Error: "+error.message,"error");
  }
 }
 
-/* TARGET SELECTION */
+/* TARGET */
 function selectedTarget(){
- return document.querySelector(
-  'input[name="target"]:checked'
- )?.value||"all";
+ return document.querySelector('input[name="target"]:checked')?.value||"all";
 }
 
 function updateTarget(){
  const target=selectedTarget();
-
  $("userBox").classList.toggle("hidden",target!=="user");
  $("tournamentBox").classList.toggle("hidden",target!=="tournament");
 }
@@ -474,15 +402,12 @@ async function getRecipients(){
 
  if(target==="user"){
   const userId=$("userSelect").value;
-
   if(!userId)throw new Error("একজন User নির্বাচন করুন।");
-
   return [userId];
  }
 
  if(target==="tournament"){
   const tournamentId=$("tournamentSelect").value;
-
   if(!tournamentId)throw new Error("একটি Tournament নির্বাচন করুন।");
 
   const rows=await fetchAllRows(
@@ -492,74 +417,110 @@ async function getRecipients(){
     .eq("status","joined")
   );
 
-  const ids=[...new Set(
-   rows.map(p=>p.user_id).filter(Boolean)
-  )];
-
-  if(!ids.length){
-   throw new Error("এই Tournament-এ বর্তমানে কোনো Joined Player নেই।");
-  }
-
+  const ids=[...new Set(rows.map(p=>p.user_id).filter(Boolean))];
+  if(!ids.length)throw new Error("এই Tournament-এ বর্তমানে কোনো Joined Player নেই।");
   return ids;
  }
 
- /* ALL USERS */
- const rows=await fetchAllRows(
-  db.from("profiles").select("id")
- );
+ const rows=await fetchAllRows(db.from("profiles").select("id"));
+ const ids=[...new Set(rows.map(p=>p.id).filter(Boolean))];
 
- const ids=[...new Set(
-  rows.map(p=>p.id).filter(Boolean)
- )];
-
- if(!ids.length){
-  throw new Error("কোনো App User পাওয়া যায়নি।");
- }
-
+ if(!ids.length)throw new Error("কোনো App User পাওয়া যায়নি।");
  return ids;
 }
 
-/* OPTIONAL POLL FORM */
-let pollOptionNumber=0;
+/* POLL FORM */
 function addPollOption(value=""){
  pollOptionNumber++;
- const row=document.createElement("div");row.className="poll-option-row";
- const input=document.createElement("input");input.type="text";input.maxLength=180;input.className="poll-option-input";input.placeholder="Poll Option "+pollOptionNumber;input.value=value;
- const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove";
- remove.addEventListener("click",()=>{if(document.querySelectorAll(".poll-option-input").length<=2){showMessage("কমপক্ষে ২টি Poll Option রাখতে হবে।","error");return;}row.remove();});
- row.append(input,remove);$("pollOptions").append(row);
+ const row=document.createElement("div");
+ row.className="poll-option-row";
+
+ const input=document.createElement("input");
+ input.type="text";
+ input.maxLength=180;
+ input.className="poll-option-input";
+ input.placeholder="Poll Option "+pollOptionNumber;
+ input.value=value;
+
+ const remove=document.createElement("button");
+ remove.type="button";
+ remove.className="secondary";
+ remove.textContent="Remove";
+
+ remove.addEventListener("click",()=>{
+  if(document.querySelectorAll(".poll-option-input").length<=2){
+   showMessage("কমপক্ষে ২টি Poll Option রাখতে হবে।","error");
+   return;
+  }
+  row.remove();
+ });
+
+ row.append(input,remove);
+ $("pollOptions").append(row);
 }
+
 function resetPollForm(){
- $("enablePoll").checked=false;$("pollCreateBox").classList.add("hidden");$("pollQuestion").value="";$("pollOptions").innerHTML="";pollOptionNumber=0;addPollOption();addPollOption();$("pollEndsAt").value="";
+ $("enablePoll").checked=false;
+ $("pollCreateBox").classList.add("hidden");
+ $("pollQuestion").value="";
+ $("pollOptions").innerHTML="";
+ pollOptionNumber=0;
+ addPollOption();
+ addPollOption();
+ $("pollEndsAt").value="";
 }
-$("enablePoll").addEventListener("change",()=>$("pollCreateBox").classList.toggle("hidden",!$("enablePoll").checked));
+
+$("enablePoll").addEventListener("change",()=>{
+ $("pollCreateBox").classList.toggle("hidden",!$("enablePoll").checked);
+});
+
 $("addPollOption").addEventListener("click",()=>addPollOption());
 resetPollForm();
+
 function getPollForm(){
  if(!$("enablePoll").checked)return null;
+
  const question=$("pollQuestion").value.trim();
  const options=[...document.querySelectorAll(".poll-option-input")].map(x=>x.value.trim()).filter(Boolean);
  const endValue=$("pollEndsAt").value;
+
  if(!question)throw new Error("Poll Question লিখুন।");
  if(options.length<2)throw new Error("কমপক্ষে ২টি Poll Option লিখুন।");
  if(new Set(options.map(x=>x.toLowerCase())).size!==options.length)throw new Error("একই Poll Option একাধিকবার দেওয়া যাবে না।");
  if(!endValue)throw new Error("Poll শেষ হওয়ার তারিখ ও সময় নির্বাচন করুন।");
- const endDate=new Date(endValue);if(Number.isNaN(endDate.getTime())||endDate.getTime()<=Date.now())throw new Error("Poll শেষ হওয়ার সময় ভবিষ্যতের হতে হবে।");
+
+ const endDate=new Date(endValue);
+ if(Number.isNaN(endDate.getTime())||endDate.getTime()<=Date.now())throw new Error("Poll শেষ হওয়ার সময় ভবিষ্যতের হতে হবে।");
+
  return {question,options,ends_at:endDate.toISOString()};
 }
+
 async function createPoll(pollData){
- const {data:poll,error}=await db.from("polls").insert({question:pollData.question,status:"open",ends_at:pollData.ends_at,created_by:currentUser.id}).select("id").single();
+ const {data:poll,error}=await db.from("polls")
+  .insert({question:pollData.question,status:"open",ends_at:pollData.ends_at,created_by:currentUser.id})
+  .select("id").single();
+
  if(error)throw error;
- const rows=pollData.options.map((text,index)=>({poll_id:poll.id,option_text:text,sort_order:index+1}));
+
+ const rows=pollData.options.map((text,index)=>({
+  poll_id:poll.id,
+  option_text:text,
+  sort_order:index+1
+ }));
+
  const {error:optionError}=await db.from("poll_options").insert(rows);
- if(optionError){await db.from("polls").delete().eq("id",poll.id);throw new Error("Poll Option সংরক্ষণ Error: "+optionError.message);}
+
+ if(optionError){
+  await db.from("polls").delete().eq("id",poll.id);
+  throw new Error("Poll Option সংরক্ষণ Error: "+optionError.message);
+ }
+
  return poll.id;
 }
 
-/* SEND NOTIFICATION + FIREBASE PUSH */
+/* SEND NOTIFICATION */
 async function sendNotification(){
  const button=$("sendButton");
-
  if(button.disabled)return;
 
  button.disabled=true;
@@ -577,30 +538,27 @@ async function sendNotification(){
 
   if(!title)throw new Error("Notification Title লিখুন।");
   if(!body)throw new Error("Notification Message লিখুন।");
+
   const pollData=getPollForm();
 
   setProgress("প্রাপকদের তালিকা সংগ্রহ হচ্ছে...",5);
-
   const recipients=await getRecipients();
 
   if(!confirm(
    "মোট "+recipients.length+
    " জন ব্যবহারকারীর জন্য Notification"+(pollData?" এবং Poll":"")+" তৈরি করবেন?"
-  )){
-   return;
+  ))return;
+
+  const tournamentId=target==="tournament"?$("tournamentSelect").value:null;
+
+  if(pollData){
+   setProgress("Poll তৈরি হচ্ছে...",8);
+   pollId=await createPoll(pollData);
   }
 
-  const tournamentId=
-   target==="tournament"?$("tournamentSelect").value:null;
-
-  /* CREATE OPTIONAL POLL FIRST */
-  if(pollData){setProgress("Poll তৈরি হচ্ছে...",8);pollId=await createPoll(pollData);}
-
-  /* CREATE NOTIFICATION */
   setProgress("Notification তৈরি হচ্ছে...",10);
 
-  const {data:notification,error:notificationError}=await db
-   .from("notifications")
+  const {data:notification,error:notificationError}=await db.from("notifications")
    .insert({
     title:title,
     message:body,
@@ -608,16 +566,19 @@ async function sendNotification(){
     target_user_id:target==="user"?recipients[0]:null,
     tournament_id:tournamentId,
     created_by:currentUser.id,
-    poll_id:pollId
+    poll_id:pollId,
+    is_deleted:false
    })
    .select("id")
    .single();
 
-  if(notificationError){if(pollId)await db.from("polls").delete().eq("id",pollId);throw notificationError;}
+  if(notificationError){
+   if(pollId)await db.from("polls").delete().eq("id",pollId);
+   throw notificationError;
+  }
 
   notificationId=notification.id;
 
-  /* SAVE RECIPIENTS */
   for(let i=0;i<recipients.length;i+=INSERT_BATCH_SIZE){
    const batch=recipients.slice(i,i+INSERT_BATCH_SIZE);
 
@@ -627,52 +588,33 @@ async function sendNotification(){
     is_read:false
    }));
 
-   const {error}=await db
-    .from("notification_recipients")
-    .insert(recipientRows);
+   const {error}=await db.from("notification_recipients").insert(recipientRows);
 
    if(error){
-    throw new Error(
-     "Recipient সংরক্ষণ Error: "+error.message+
-     "\nNotification ID: "+notificationId
-    );
+    throw new Error("Recipient সংরক্ষণ Error: "+error.message+"\nNotification ID: "+notificationId);
    }
 
    const completed=Math.min(i+batch.length,recipients.length);
-
-   setProgress(
-    "Notification সংরক্ষণ হচ্ছে: "+
-    completed+" / "+recipients.length,
-    10+(completed/recipients.length)*55
-   );
+   setProgress("Notification সংরক্ষণ হচ্ছে: "+completed+" / "+recipients.length,10+(completed/recipients.length)*55);
   }
 
   recordsSaved=true;
 
-  /* CALL FIREBASE EDGE FUNCTION */
   setProgress("Firebase Push Notification পাঠানো হচ্ছে...",75);
 
   const {data:pushResult,error:pushError}=await db.functions.invoke(
    PUSH_FUNCTION_NAME,
-   {
-    body:{
-     notification_id:notificationId
-    }
-   }
+   {body:{notification_id:notificationId}}
   );
 
   if(pushError){
    console.error("Push Function Error:",pushError);
-
    let detail=pushError.message||"Unknown Function Error";
 
    if(pushError.context){
     try{
      const responseData=await pushError.context.json();
-
-     if(responseData?.error){
-      detail=responseData.error;
-     }
+     if(responseData?.error)detail=responseData.error;
     }catch(_){}
    }
 
@@ -685,9 +627,8 @@ async function sendNotification(){
    );
 
   }else if(pushResult?.success){
-
    showMessage(
-    "Notification তৈরি হয়েছে!"+(pollId?"\nPoll-ও তৈরি হয়েছে।":"")+"\n"+
+    "Notification তৈরি হয়েছে!"+(pollId?"\nPoll-ও তৈরি হয়েছে.":"")+"\n"+
     "মোট FCM Token: "+(pushResult.total??0)+
     "\nPush সফল: "+(pushResult.sent??0)+
     "\nPush ব্যর্থ: "+(pushResult.failed??0)+
@@ -696,7 +637,6 @@ async function sendNotification(){
    );
 
   }else{
-
    showMessage(
     "Notification History-তে সংরক্ষিত হয়েছে।\n"+
     "Push Function থেকে প্রত্যাশিত ফলাফল পাওয়া যায়নি।\n"+
@@ -706,7 +646,6 @@ async function sendNotification(){
    );
   }
 
-  /* RESET INPUTS */
   $("notificationTitle").value="";
   $("notificationBody").value="";
   $("userSearch").value="";
@@ -715,7 +654,6 @@ async function sendNotification(){
   resetPollForm();
 
   await loadHistory();
-
   setProgress("কাজ সম্পন্ন হয়েছে।",100);
 
  }catch(error){
@@ -724,15 +662,9 @@ async function sendNotification(){
   let message=error.message||"অজানা সমস্যা হয়েছে।";
 
   if(recordsSaved){
-   message=
-    "Notification History-তে সংরক্ষিত হয়েছে।\n"+
-    "Firebase Push পাঠানোর সময় সমস্যা হয়েছে।\n"+
-    message+
-    "\nNotification ID: "+notificationId;
+   message="Notification History-তে সংরক্ষিত হয়েছে।\nFirebase Push পাঠানোর সময় সমস্যা হয়েছে।\n"+message+"\nNotification ID: "+notificationId;
   }else if(notificationId){
-   message+=
-    "\nNotification ID: "+notificationId+
-    "\nকিছু Recipient সংরক্ষিত হয়ে থাকতে পারে। Database পরীক্ষা করুন।";
+   message+="\nNotification ID: "+notificationId+"\nকিছু Recipient সংরক্ষিত হয়ে থাকতে পারে। Database পরীক্ষা করুন।";
   }
 
   showMessage("Notification Error:\n"+message,"error");
@@ -740,8 +672,49 @@ async function sendNotification(){
  }finally{
   button.disabled=false;
   button.textContent="📨 SEND NOTIFICATION";
-
   setTimeout(hideProgress,1500);
+ }
+}
+
+/* SOFT REMOVE NOTIFICATION */
+async function removeNotification(notificationId,button){
+ if(!notificationId)return;
+
+ const confirmed=confirm(
+  "এই Notification কি সব ব্যবহারকারীর App Notification History থেকে সরিয়ে দিতে চান?\n\n"+
+  "এটি আর App History-তে দেখা যাবে না।\n"+
+  "তবে Database-এর মূল রেকর্ড এবং Poll-এর ভোট মুছে যাবে না।"
+ );
+
+ if(!confirmed)return;
+
+ button.disabled=true;
+ button.textContent="Removing...";
+
+ try{
+  const {data,error}=await db.rpc(
+   "admin_soft_delete_notification",
+   {p_notification_id:notificationId}
+  );
+
+  if(error)throw error;
+
+  if(data!==true){
+   throw new Error("Notification পাওয়া যায়নি অথবা আগেই Remove করা হয়েছে।");
+  }
+
+  showMessage(
+   "Notification সফলভাবে Remove করা হয়েছে। এখন এটি ব্যবহারকারীদের App History-তে আর দেখাবে না। Poll ও ভোটের তথ্য সংরক্ষিত আছে।",
+   "success"
+  );
+
+  await loadHistory();
+
+ }catch(error){
+  console.error("Remove Notification Error:",error);
+  showMessage("Notification Remove করা যায়নি:\n"+error.message,"error");
+  button.disabled=false;
+  button.textContent="🗑 Remove";
  }
 }
 
@@ -750,16 +723,16 @@ async function loadHistory(){
  $("historyList").textContent="লোড হচ্ছে...";
 
  try{
-  const {data,error}=await db
-   .from("notifications")
+  const {data,error}=await db.from("notifications")
    .select("*")
+   .eq("is_deleted",false)
    .order("created_at",{ascending:false})
    .limit(50);
 
   if(error)throw error;
 
   if(!data||!data.length){
-   $("historyList").innerHTML="<p>এখনো কোনো Notification তৈরি হয়নি।</p>";
+   $("historyList").innerHTML="<p>এখনো কোনো সক্রিয় Notification নেই।</p>";
    return;
   }
 
@@ -769,43 +742,144 @@ async function loadHistory(){
     <p>${escapeHTML(item.message)}</p>
     <div class="meta">
      Target: ${escapeHTML(item.target_type||"")}<br>
-     Date: ${escapeHTML(dateText(item.created_at))}${item.poll_id?"<br>Poll যুক্ত আছে":""}
+     Date: ${escapeHTML(dateText(item.created_at))}
+     ${item.poll_id?"<br>Poll যুক্ত আছে":""}
+    </div>
+    <div class="history-actions">
+     <button type="button" class="danger" data-remove-notification="${escapeHTML(item.id)}">🗑 Remove Notification</button>
     </div>
    </div>
   `).join("");
 
+  document.querySelectorAll("[data-remove-notification]").forEach(button=>{
+   button.addEventListener("click",()=>{
+    removeNotification(button.dataset.removeNotification,button);
+   });
+  });
+
  }catch(error){
-  $("historyList").textContent=
-   "History Load Error: "+error.message;
+  $("historyList").textContent="History Load Error: "+error.message;
  }
 }
 
-/* ADMIN POLL RESULTS + VOTERS */
+/* POLL CLOSE */
 async function closePoll(pollId){
  if(!confirm("এই Poll এখনই বন্ধ করবেন? বন্ধ হলে আর ভোট দেওয়া যাবে না।"))return;
- const {error}=await db.from("polls").update({status:"closed",closed_at:new Date().toISOString()}).eq("id",pollId);
- if(error){showMessage("Poll বন্ধ করা যায়নি: "+error.message,"error");return;}
- showMessage("Poll বন্ধ করা হয়েছে।");await loadPolls();
+
+ const {error}=await db.from("polls")
+  .update({status:"closed",closed_at:new Date().toISOString()})
+  .eq("id",pollId);
+
+ if(error){
+  showMessage("Poll বন্ধ করা যায়নি: "+error.message,"error");
+  return;
+ }
+
+ showMessage("Poll বন্ধ করা হয়েছে।");
+ await loadPolls();
 }
+
+/* POLL RESULTS & VOTERS */
 async function loadPolls(){
  $("pollResultsList").textContent="Poll লোড হচ্ছে...";
+
  try{
-  const {data:polls,error}=await db.from("polls").select("id,question,status,ends_at,created_at,closed_at").order("created_at",{ascending:false}).limit(100);
-  if(error)throw error;if(!polls||!polls.length){$("pollResultsList").innerHTML="<p>এখনো কোনো Poll তৈরি হয়নি।</p>";return;}
+  const {data:polls,error}=await db.from("polls")
+   .select("id,question,status,ends_at,created_at,closed_at")
+   .order("created_at",{ascending:false})
+   .limit(100);
+
+  if(error)throw error;
+
+  if(!polls||!polls.length){
+   $("pollResultsList").innerHTML="<p>এখনো কোনো Poll তৈরি হয়নি।</p>";
+   return;
+  }
+
   const ids=polls.map(p=>p.id);
-  const [optionsResult,votesResult]=await Promise.all([db.from("poll_options").select("id,poll_id,option_text,sort_order").in("poll_id",ids).order("sort_order"),db.from("poll_votes").select("poll_id,option_id,user_id,created_at").in("poll_id",ids)]);
-  if(optionsResult.error)throw optionsResult.error;if(votesResult.error)throw votesResult.error;
-  const options=optionsResult.data||[],votes=votesResult.data||[];
-  const userIds=[...new Set(votes.map(v=>v.user_id).filter(Boolean))];let names={};
-  if(userIds.length){const {data,error}=await db.from("profiles").select("id,display_name").in("id",userIds);if(error)throw error;(data||[]).forEach(p=>names[p.id]=p.display_name||"নাম নেই");}
+
+  const [optionsResult,votesResult]=await Promise.all([
+   db.from("poll_options").select("id,poll_id,option_text,sort_order").in("poll_id",ids).order("sort_order"),
+   db.from("poll_votes").select("poll_id,option_id,user_id,created_at").in("poll_id",ids)
+  ]);
+
+  if(optionsResult.error)throw optionsResult.error;
+  if(votesResult.error)throw votesResult.error;
+
+  const options=optionsResult.data||[];
+  const votes=votesResult.data||[];
+  const userIds=[...new Set(votes.map(v=>v.user_id).filter(Boolean))];
+  let names={};
+
+  if(userIds.length){
+   const {data,error}=await db.from("profiles")
+    .select("id,display_name")
+    .in("id",userIds);
+
+   if(error)throw error;
+   (data||[]).forEach(p=>names[p.id]=p.display_name||"নাম নেই");
+  }
+
   $("pollResultsList").innerHTML=polls.map(poll=>{
-   const opts=options.filter(o=>o.poll_id===poll.id),pv=votes.filter(v=>v.poll_id===poll.id),total=pv.length,expired=new Date(poll.ends_at).getTime()<=Date.now(),closed=poll.status==="closed"||expired;
-   const optionHtml=opts.map(opt=>{const ov=pv.filter(v=>v.option_id===opt.id),count=ov.length,percent=total?Math.round(count/total*100):0;const voters=ov.map(v=>`<div class="voter-row">${escapeHTML(names[v.user_id]||"নাম নেই")} · ${escapeHTML(v.user_id)}<br><small>${escapeHTML(dateText(v.created_at))}</small></div>`).join("")||"<div class=\"voter-row\">এখনো কেউ ভোট দেয়নি।</div>";return `<div class="result-row"><strong>${escapeHTML(opt.option_text)}</strong><div class="meta">${count} ভোট · ${percent}%</div><div class="result-bar"><span style="width:${percent}%"></span></div><details style="margin-top:9px"><summary>ভোটদাতাদের দেখুন (${count})</summary>${voters}</details></div>`;}).join("");
-   return `<div class="poll-item"><h3>${escapeHTML(poll.question)}</h3><div class="meta">অবস্থা: ${closed?(poll.status==="closed"?"বন্ধ":"সময় শেষ"):"চলমান"}<br>শেষ হওয়ার সময়: ${escapeHTML(dateText(poll.ends_at))}<br>তৈরির সময়: ${escapeHTML(dateText(poll.created_at))}</div><div class="stat-grid"><div class="stat-box"><b>${total}</b>মোট ভোট</div><div class="stat-box"><b>${opts.length}</b>টি অপশন</div></div>${optionHtml}${closed?"":`<button type="button" class="danger" data-close-poll="${escapeHTML(poll.id)}">Poll বন্ধ করুন</button>`}</div>`;
+   const opts=options.filter(o=>o.poll_id===poll.id);
+   const pv=votes.filter(v=>v.poll_id===poll.id);
+   const total=pv.length;
+   const expired=new Date(poll.ends_at).getTime()<=Date.now();
+   const closed=poll.status==="closed"||expired;
+
+   const optionHtml=opts.map(opt=>{
+    const ov=pv.filter(v=>v.option_id===opt.id);
+    const count=ov.length;
+    const percent=total?Math.round(count/total*100):0;
+
+    const voters=ov.map(v=>`
+     <div class="voter-row">
+      ${escapeHTML(names[v.user_id]||"নাম নেই")} · ${escapeHTML(v.user_id)}<br>
+      <small>${escapeHTML(dateText(v.created_at))}</small>
+     </div>
+    `).join("")||'<div class="voter-row">এখনো কেউ ভোট দেয়নি।</div>';
+
+    return `
+     <div class="result-row">
+      <strong>${escapeHTML(opt.option_text)}</strong>
+      <div class="meta">${count} ভোট · ${percent}%</div>
+      <div class="result-bar"><span style="width:${percent}%"></span></div>
+      <details style="margin-top:9px">
+       <summary>ভোটদাতাদের দেখুন (${count})</summary>
+       ${voters}
+      </details>
+     </div>
+    `;
+   }).join("");
+
+   return `
+    <div class="poll-item">
+     <h3>${escapeHTML(poll.question)}</h3>
+     <div class="meta">
+      অবস্থা: ${closed?(poll.status==="closed"?"বন্ধ":"সময় শেষ"):"চলমান"}<br>
+      শেষ হওয়ার সময়: ${escapeHTML(dateText(poll.ends_at))}<br>
+      তৈরির সময়: ${escapeHTML(dateText(poll.created_at))}
+     </div>
+     <div class="stat-grid">
+      <div class="stat-box"><b>${total}</b>মোট ভোট</div>
+      <div class="stat-box"><b>${opts.length}</b>টি অপশন</div>
+     </div>
+     ${optionHtml}
+     ${closed?"":`<button type="button" class="danger" data-close-poll="${escapeHTML(poll.id)}">Poll বন্ধ করুন</button>`}
+    </div>
+   `;
   }).join("");
-  document.querySelectorAll("[data-close-poll]").forEach(btn=>btn.addEventListener("click",()=>closePoll(btn.dataset.closePoll)));
- }catch(error){console.error(error);$("pollResultsList").textContent="Poll Results Load Error: "+error.message;}
+
+  document.querySelectorAll("[data-close-poll]").forEach(btn=>{
+   btn.addEventListener("click",()=>closePoll(btn.dataset.closePoll));
+  });
+
+ }catch(error){
+  console.error(error);
+  $("pollResultsList").textContent="Poll Results Load Error: "+error.message;
+ }
 }
+
 $("refreshPolls").addEventListener("click",loadPolls);
 
 /* RESET */
@@ -818,9 +892,7 @@ $("resetButton").addEventListener("click",()=>{
  $("userSelect").value="";
  $("tournamentSelect").value="";
 
- document.querySelector(
-  'input[name="target"][value="all"]'
- ).checked=true;
+ document.querySelector('input[name="target"][value="all"]').checked=true;
 
  updateTarget();
  resetPollForm();
