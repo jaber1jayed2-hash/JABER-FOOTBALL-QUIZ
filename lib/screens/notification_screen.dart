@@ -77,10 +77,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
           .select(
             'id,is_read,created_at,'
             'notifications!inner('
-            'id,title,message,target_type,created_at,poll_id'
+            'id,title,message,target_type,created_at,poll_id,is_deleted'
             ')',
           )
           .eq('user_id', user.id)
+          .eq('notifications.is_deleted', false)
           .order('created_at', ascending: false);
 
       final List<Map<String, dynamic>> loaded = [];
@@ -928,7 +929,9 @@ class _PollSectionState extends State<_PollSection> {
         myVoteOptionId = null;
       }
 
-      if (hasVoted || isClosed) {
+      // ফলাফল শুধু যারা ভোট দিয়েছেন তাদের জন্য লোড হবে।
+      // Poll বন্ধ হলেও ভোট না দেওয়া ব্যবহারকারীর ফলাফল দেখা যাবে না।
+      if (hasVoted) {
         await _loadResults();
       }
 
@@ -1166,18 +1169,27 @@ class _PollSectionState extends State<_PollSection> {
               ),
             ),
           ] else ...[
-            Text(
-              hasVoted
-                  ? 'আপনার ভোট জমা হয়েছে। ফলাফল দেখুন:'
-                  : 'এই Poll-এর সময় শেষ হয়েছে। ফলাফল:',
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+            if (hasVoted) ...[
+              const Text(
+                'আপনার ভোট জমা হয়েছে। ফলাফল দেখুন:',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            ...options.map(_buildResultOption),
+              const SizedBox(height: 14),
+              ...options.map(_buildResultOption),
+            ] else ...[
+              const Text(
+                'এই Poll বন্ধ হয়েছে। আপনি ভোট দেননি, তাই ফলাফল দেখানো যাচ্ছে না।',
+                style: TextStyle(
+                  color: Colors.white54,
+                  fontSize: 12,
+                  height: 1.5,
+                ),
+              ),
+            ],
             if (hasVoted)
               const Padding(
                 padding: EdgeInsets.only(top: 12),
