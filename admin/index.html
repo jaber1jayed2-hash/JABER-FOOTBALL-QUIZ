@@ -107,7 +107,7 @@ label{display:block;margin-top:14px;color:#d5e5da;font-weight:bold}
  <button type="button" onclick="location.href='badges.html'">🏅 Badge Management</button>
 <button type="button" onclick="location.href='loading_screen_design.html'">🖼️ Loading Screen Design</button>
 <button type="button" onclick="show('quiz-settings')">কুইজ সেটিংস</button>
-<button type="button" onclick="show('developer')">Contact with Developer</button>
+<button type="button" onclick="location.href='developer_control.html'">👨‍💻 Developer Control</button>
 </div>
 <div id="subjectManager" class="card hidden">
 <h2 id="managerTitle">তালিকা পরিচালনা</h2>
@@ -238,26 +238,6 @@ label{display:block;margin-top:14px;color:#d5e5da;font-weight:bold}
 
 <button id="saveQuizButton" type="button">কুইজ সেটিংস সংরক্ষণ করুন</button>
 <p id="quizStatus" class="status"></p>
-</div>
-
-<div id="developer" class="card hidden">
-<h2>Contact with Developer</h2>
-
-<label>Developer Photo</label>
-<input type="file" id="developerPhotoFile" accept="image/*">
-<img id="developerPreview" class="preview hidden" alt="Developer Photo">
-
-<label>Developer Name</label>
-<input type="text" id="developerName" placeholder="আপনার নাম">
-
-<label>Developer Phone</label>
-<input type="tel" id="developerPhone" placeholder="আপনার ফোন নম্বর">
-
-<label>WhatsApp Link</label>
-<input type="url" id="whatsappLink" placeholder="https://wa.me/">
-
-<button id="saveDeveloperButton" type="button">Save Developer Settings</button>
-<p id="developerStatus" class="status"></p>
 </div>
 
 <div id="section" class="card hidden">
@@ -444,7 +424,7 @@ async function loadDashboardCounts(){
 }
 
 function hidePanels(){
- ["settings","quiz-settings","developer","section","subjectManager","rank-management","loading-design"].forEach(hideElement);
+ ["settings","quiz-settings","section","subjectManager","rank-management","loading-design"].forEach(hideElement);
 }
 
 /* Admin Page Navigation */
@@ -1033,7 +1013,6 @@ setupPreview("newSubjectImageFile","newSubjectImagePreview");
 setupPreview("coverFile","coverPreview");
 setupPreview("logoFile","logoPreview");
 setupPreview("iconFile","iconPreview");
-setupPreview("developerPhotoFile","developerPreview");
 
 async function saveSetting(key,value){
  if(!isAdminVerified||!currentUser)throw new Error("Admin অনুমতি নেই।");
@@ -1171,39 +1150,6 @@ async function saveQuizSettings(){
  }
 }
 
-async function saveDeveloperSettings(){
- const b=$("saveDeveloperButton");
- b.disabled=true;
- setStatus("developerStatus","সংরক্ষণ হচ্ছে...");
-
- try{
-  const name=$("developerName").value.trim();
-  const phone=$("developerPhone").value.trim();
-  const wa=$("whatsappLink").value.trim();
-
-  if(wa&&!/^https:\/\/(wa\.me|api\.whatsapp\.com)\//i.test(wa))throw new Error("সঠিক WhatsApp Link দিন।");
-
-  const f=$("developerPhotoFile").files[0];
-
-  if(f){
-   const url=await uploadImage(f,"developer-photo");
-   await saveSetting("developer_photo_url",url);
-   clearFilePreview("developerPhotoFile","developerPreview");
-   setRemotePreview("developerPreview",url);
-  }
-
-  await saveSetting("developer_name",name);
-  await saveSetting("developer_phone",phone);
-  await saveSetting("whatsapp_link",wa);
-
-  setStatus("developerStatus","Developer Settings সফলভাবে সংরক্ষিত হয়েছে।");
- }catch(e){
-  setStatus("developerStatus","Error: "+e.message);
- }finally{
-  b.disabled=false;
- }
-}
-
 $("loginButton").addEventListener("click",login);
 $("saveSubjectImageButton").addEventListener("click",saveSubjectImage);
 $("removeSubjectImageButton").addEventListener("click",removeSubjectImage);
@@ -1213,7 +1159,6 @@ $("cancelEditButton").addEventListener("click",resetSubjectForm);
 $("editSelectedSubjectButton").addEventListener("click",()=>{if(selectedSubjectRow)editSubject(selectedSubjectRow.id)});
 $("saveAppButton").addEventListener("click",saveAppSettings);
 $("saveQuizButton").addEventListener("click",saveQuizSettings);
-$("saveDeveloperButton").addEventListener("click",saveDeveloperSettings);
 $("backButton").addEventListener("click",back);
 $("logoutButton").addEventListener("click",logout);
 $("subjectSelect").addEventListener("change",selectSubject);
