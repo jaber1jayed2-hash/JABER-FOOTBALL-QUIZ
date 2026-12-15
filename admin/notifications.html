@@ -77,6 +77,19 @@ button:disabled{opacity:.5;cursor:not-allowed}
  height:100%;width:0;background:#27d66b;
  transition:width .2s
 }
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.tab-btn{flex:1;min-width:150px;background:#26382c;color:#fff}
+.tab-btn.active{background:#27d66b;color:#06150b}
+.tab-panel{display:none}.tab-panel.active{display:block}
+.poll-option-row{display:flex;gap:8px;align-items:center;margin:8px 0}
+.poll-option-row input{flex:1}.poll-option-row button{flex:0 0 auto}
+.poll-item{background:#0d1510;border:1px solid #304536;padding:13px;border-radius:9px;margin:12px 0}
+.result-row{background:#17251c;padding:10px;border-radius:8px;margin:10px 0}
+.result-bar{height:8px;background:#34483a;border-radius:20px;overflow:hidden;margin-top:6px}
+.result-bar span{display:block;height:100%;background:#27d66b}
+.voter-row{padding:8px;border-bottom:1px solid #26382c;font-size:13px}
+.stat-grid{display:flex;gap:8px;flex-wrap:wrap}.stat-box{background:#17251c;padding:10px;border-radius:8px;min-width:120px}
+.stat-box b{display:block;color:#27d66b;font-size:20px}
 @media(max-width:600px){
  body{padding:9px}
  h1{font-size:21px}
@@ -96,6 +109,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
 <div id="main" class="hidden">
 
+<div class="tabs">
+ <button type="button" class="tab-btn active" data-tab="sendPanel">📢 Notification & Poll</button>
+ <button type="button" class="tab-btn" data-tab="pollPanel">📊 Poll Results & Voters</button>
+</div>
+<section id="sendPanel" class="tab-panel active">
 <div class="card">
  <h2>📢 Send Notification</h2>
 
@@ -153,6 +171,23 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <textarea id="notificationBody" maxlength="2000"
            placeholder="আপনার Notification Message লিখুন..."></textarea>
 
+ <div class="card" style="background:#101912;margin:16px 0">
+  <label style="display:flex;align-items:center;gap:10px;margin-top:0">
+   <input id="enablePoll" type="checkbox">
+   <strong>এই Notification-এর সঙ্গে Poll যুক্ত করুন (ঐচ্ছিক)</strong>
+  </label>
+  <div id="pollCreateBox" class="hidden">
+   <label>Poll Question *</label>
+   <textarea id="pollQuestion" maxlength="500" style="min-height:75px" placeholder="আপনার প্রশ্ন লিখুন..."></textarea>
+   <label>Poll Options (কমপক্ষে ২টি)</label>
+   <div id="pollOptions"></div>
+   <button id="addPollOption" type="button" class="secondary">＋ Add Option</button>
+   <label>Poll শেষ হওয়ার তারিখ ও সময় *</label>
+   <input id="pollEndsAt" type="datetime-local">
+   <div class="note">Poll চালু না করলে এটি সাধারণ Notification হিসেবেই পাঠানো হবে। একজন ব্যবহারকারী একটি Poll-এ একবারই ভোট দিতে পারবেন এবং ভোট দেওয়ার পর ফলাফল দেখতে পারবেন।</div>
+  </div>
+ </div>
+
  <div class="note">
   <strong>মনে রাখবেন:</strong>
   প্রথমে Notification Supabase-এ সংরক্ষণ হবে।
@@ -181,6 +216,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
   Notification History লোড হচ্ছে...
  </div>
 </div>
+</section>
+<section id="pollPanel" class="tab-panel">
+ <div class="card">
+  <h2>📊 Poll Results & Voters</h2>
+  <p class="note">এখানে Admin প্রতিটি Poll-এর ভোটসংখ্যা, শতকরা হার এবং কোন ব্যবহারকারী কোন অপশনে ভোট দিয়েছেন দেখতে পারবেন।</p>
+  <button id="refreshPolls" type="button" class="secondary">🔄 Refresh Polls</button>
+  <div id="pollResultsList" style="margin-top:12px">Poll লোড হচ্ছে...</div>
+ </div>
+</section>
 
 </div>
 </div>
@@ -193,7 +237,7 @@ const SUPABASE_URL="https://cuvfoltgtopchiugrbuf.supabase.co";
 const SUPABASE_KEY="sb_publishable_9Ap4_wNTgEujxZy8wq4sKg_x1IsQd8D";
 
 /* EDGE FUNCTION NAME */
-const PUSH_FUNCTION_NAME="super-function";
+const PUSH_FUNCTION_NAME="send-push-notification";
 
 const db=window.supabase.createClient(
  SUPABASE_URL,
@@ -208,6 +252,15 @@ const db=window.supabase.createClient(
 );
 
 const $=id=>document.getElementById(id);
+
+/* MAIN TABS - ভবিষ্যতে আরও Tab যোগ করা যাবে */
+document.querySelectorAll(".tab-btn").forEach(button=>{
+ button.addEventListener("click",()=>{
+  document.querySelectorAll(".tab-btn").forEach(b=>b.classList.toggle("active",b===button));
+  document.querySelectorAll(".tab-panel").forEach(panel=>panel.classList.toggle("active",panel.id===button.dataset.tab));
+  if(button.dataset.tab==="pollPanel")loadPolls();
+ });
+});
 
 const PAGE_SIZE=500;
 const INSERT_BATCH_SIZE=300;
@@ -466,6 +519,43 @@ async function getRecipients(){
  return ids;
 }
 
+/* OPTIONAL POLL FORM */
+let pollOptionNumber=0;
+function addPollOption(value=""){
+ pollOptionNumber++;
+ const row=document.createElement("div");row.className="poll-option-row";
+ const input=document.createElement("input");input.type="text";input.maxLength=180;input.className="poll-option-input";input.placeholder="Poll Option "+pollOptionNumber;input.value=value;
+ const remove=document.createElement("button");remove.type="button";remove.className="secondary";remove.textContent="Remove";
+ remove.addEventListener("click",()=>{if(document.querySelectorAll(".poll-option-input").length<=2){showMessage("কমপক্ষে ২টি Poll Option রাখতে হবে।","error");return;}row.remove();});
+ row.append(input,remove);$("pollOptions").append(row);
+}
+function resetPollForm(){
+ $("enablePoll").checked=false;$("pollCreateBox").classList.add("hidden");$("pollQuestion").value="";$("pollOptions").innerHTML="";pollOptionNumber=0;addPollOption();addPollOption();$("pollEndsAt").value="";
+}
+$("enablePoll").addEventListener("change",()=>$("pollCreateBox").classList.toggle("hidden",!$("enablePoll").checked));
+$("addPollOption").addEventListener("click",()=>addPollOption());
+resetPollForm();
+function getPollForm(){
+ if(!$("enablePoll").checked)return null;
+ const question=$("pollQuestion").value.trim();
+ const options=[...document.querySelectorAll(".poll-option-input")].map(x=>x.value.trim()).filter(Boolean);
+ const endValue=$("pollEndsAt").value;
+ if(!question)throw new Error("Poll Question লিখুন।");
+ if(options.length<2)throw new Error("কমপক্ষে ২টি Poll Option লিখুন।");
+ if(new Set(options.map(x=>x.toLowerCase())).size!==options.length)throw new Error("একই Poll Option একাধিকবার দেওয়া যাবে না।");
+ if(!endValue)throw new Error("Poll শেষ হওয়ার তারিখ ও সময় নির্বাচন করুন।");
+ const endDate=new Date(endValue);if(Number.isNaN(endDate.getTime())||endDate.getTime()<=Date.now())throw new Error("Poll শেষ হওয়ার সময় ভবিষ্যতের হতে হবে।");
+ return {question,options,ends_at:endDate.toISOString()};
+}
+async function createPoll(pollData){
+ const {data:poll,error}=await db.from("polls").insert({question:pollData.question,status:"open",ends_at:pollData.ends_at,created_by:currentUser.id}).select("id").single();
+ if(error)throw error;
+ const rows=pollData.options.map((text,index)=>({poll_id:poll.id,option_text:text,sort_order:index+1}));
+ const {error:optionError}=await db.from("poll_options").insert(rows);
+ if(optionError){await db.from("polls").delete().eq("id",poll.id);throw new Error("Poll Option সংরক্ষণ Error: "+optionError.message);}
+ return poll.id;
+}
+
 /* SEND NOTIFICATION + FIREBASE PUSH */
 async function sendNotification(){
  const button=$("sendButton");
@@ -477,6 +567,7 @@ async function sendNotification(){
  hideMessage();
 
  let notificationId=null;
+ let pollId=null;
  let recordsSaved=false;
 
  try{
@@ -486,6 +577,7 @@ async function sendNotification(){
 
   if(!title)throw new Error("Notification Title লিখুন।");
   if(!body)throw new Error("Notification Message লিখুন।");
+  const pollData=getPollForm();
 
   setProgress("প্রাপকদের তালিকা সংগ্রহ হচ্ছে...",5);
 
@@ -493,13 +585,16 @@ async function sendNotification(){
 
   if(!confirm(
    "মোট "+recipients.length+
-   " জন ব্যবহারকারীর জন্য Notification তৈরি করবেন?"
+   " জন ব্যবহারকারীর জন্য Notification"+(pollData?" এবং Poll":"")+" তৈরি করবেন?"
   )){
    return;
   }
 
   const tournamentId=
    target==="tournament"?$("tournamentSelect").value:null;
+
+  /* CREATE OPTIONAL POLL FIRST */
+  if(pollData){setProgress("Poll তৈরি হচ্ছে...",8);pollId=await createPoll(pollData);}
 
   /* CREATE NOTIFICATION */
   setProgress("Notification তৈরি হচ্ছে...",10);
@@ -512,12 +607,13 @@ async function sendNotification(){
     target_type:target,
     target_user_id:target==="user"?recipients[0]:null,
     tournament_id:tournamentId,
-    created_by:currentUser.id
+    created_by:currentUser.id,
+    poll_id:pollId
    })
    .select("id")
    .single();
 
-  if(notificationError)throw notificationError;
+  if(notificationError){if(pollId)await db.from("polls").delete().eq("id",pollId);throw notificationError;}
 
   notificationId=notification.id;
 
@@ -591,7 +687,7 @@ async function sendNotification(){
   }else if(pushResult?.success){
 
    showMessage(
-    "Notification তৈরি হয়েছে!\n"+
+    "Notification তৈরি হয়েছে!"+(pollId?"\nPoll-ও তৈরি হয়েছে।":"")+"\n"+
     "মোট FCM Token: "+(pushResult.total??0)+
     "\nPush সফল: "+(pushResult.sent??0)+
     "\nPush ব্যর্থ: "+(pushResult.failed??0)+
@@ -616,6 +712,7 @@ async function sendNotification(){
   $("userSearch").value="";
   $("userSelect").value="";
   $("tournamentSelect").value="";
+  resetPollForm();
 
   await loadHistory();
 
@@ -672,7 +769,7 @@ async function loadHistory(){
     <p>${escapeHTML(item.message)}</p>
     <div class="meta">
      Target: ${escapeHTML(item.target_type||"")}<br>
-     Date: ${escapeHTML(dateText(item.created_at))}
+     Date: ${escapeHTML(dateText(item.created_at))}${item.poll_id?"<br>Poll যুক্ত আছে":""}
     </div>
    </div>
   `).join("");
@@ -682,6 +779,34 @@ async function loadHistory(){
    "History Load Error: "+error.message;
  }
 }
+
+/* ADMIN POLL RESULTS + VOTERS */
+async function closePoll(pollId){
+ if(!confirm("এই Poll এখনই বন্ধ করবেন? বন্ধ হলে আর ভোট দেওয়া যাবে না।"))return;
+ const {error}=await db.from("polls").update({status:"closed",closed_at:new Date().toISOString()}).eq("id",pollId);
+ if(error){showMessage("Poll বন্ধ করা যায়নি: "+error.message,"error");return;}
+ showMessage("Poll বন্ধ করা হয়েছে।");await loadPolls();
+}
+async function loadPolls(){
+ $("pollResultsList").textContent="Poll লোড হচ্ছে...";
+ try{
+  const {data:polls,error}=await db.from("polls").select("id,question,status,ends_at,created_at,closed_at").order("created_at",{ascending:false}).limit(100);
+  if(error)throw error;if(!polls||!polls.length){$("pollResultsList").innerHTML="<p>এখনো কোনো Poll তৈরি হয়নি।</p>";return;}
+  const ids=polls.map(p=>p.id);
+  const [optionsResult,votesResult]=await Promise.all([db.from("poll_options").select("id,poll_id,option_text,sort_order").in("poll_id",ids).order("sort_order"),db.from("poll_votes").select("poll_id,option_id,user_id,created_at").in("poll_id",ids)]);
+  if(optionsResult.error)throw optionsResult.error;if(votesResult.error)throw votesResult.error;
+  const options=optionsResult.data||[],votes=votesResult.data||[];
+  const userIds=[...new Set(votes.map(v=>v.user_id).filter(Boolean))];let names={};
+  if(userIds.length){const {data,error}=await db.from("profiles").select("id,display_name").in("id",userIds);if(error)throw error;(data||[]).forEach(p=>names[p.id]=p.display_name||"নাম নেই");}
+  $("pollResultsList").innerHTML=polls.map(poll=>{
+   const opts=options.filter(o=>o.poll_id===poll.id),pv=votes.filter(v=>v.poll_id===poll.id),total=pv.length,expired=new Date(poll.ends_at).getTime()<=Date.now(),closed=poll.status==="closed"||expired;
+   const optionHtml=opts.map(opt=>{const ov=pv.filter(v=>v.option_id===opt.id),count=ov.length,percent=total?Math.round(count/total*100):0;const voters=ov.map(v=>`<div class="voter-row">${escapeHTML(names[v.user_id]||"নাম নেই")} · ${escapeHTML(v.user_id)}<br><small>${escapeHTML(dateText(v.created_at))}</small></div>`).join("")||"<div class=\"voter-row\">এখনো কেউ ভোট দেয়নি।</div>";return `<div class="result-row"><strong>${escapeHTML(opt.option_text)}</strong><div class="meta">${count} ভোট · ${percent}%</div><div class="result-bar"><span style="width:${percent}%"></span></div><details style="margin-top:9px"><summary>ভোটদাতাদের দেখুন (${count})</summary>${voters}</details></div>`;}).join("");
+   return `<div class="poll-item"><h3>${escapeHTML(poll.question)}</h3><div class="meta">অবস্থা: ${closed?(poll.status==="closed"?"বন্ধ":"সময় শেষ"):"চলমান"}<br>শেষ হওয়ার সময়: ${escapeHTML(dateText(poll.ends_at))}<br>তৈরির সময়: ${escapeHTML(dateText(poll.created_at))}</div><div class="stat-grid"><div class="stat-box"><b>${total}</b>মোট ভোট</div><div class="stat-box"><b>${opts.length}</b>টি অপশন</div></div>${optionHtml}${closed?"":`<button type="button" class="danger" data-close-poll="${escapeHTML(poll.id)}">Poll বন্ধ করুন</button>`}</div>`;
+  }).join("");
+  document.querySelectorAll("[data-close-poll]").forEach(btn=>btn.addEventListener("click",()=>closePoll(btn.dataset.closePoll)));
+ }catch(error){console.error(error);$("pollResultsList").textContent="Poll Results Load Error: "+error.message;}
+}
+$("refreshPolls").addEventListener("click",loadPolls);
 
 /* RESET */
 $("resetButton").addEventListener("click",()=>{
@@ -698,6 +823,7 @@ $("resetButton").addEventListener("click",()=>{
  ).checked=true;
 
  updateTarget();
+ resetPollForm();
  hideMessage();
 });
 
