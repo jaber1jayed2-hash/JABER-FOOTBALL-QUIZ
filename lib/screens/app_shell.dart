@@ -1,3 +1,4 @@
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -402,9 +403,7 @@ class _AppShellState extends State<AppShell> {
                       ),
                   ],
                 ),
-
               const SizedBox(height: 4),
-
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 1),
                 child: Text(
@@ -955,6 +954,7 @@ class _BanScreenState extends State<BanScreen> {
     );
   }
 }
+
 // =====================================================
 // LOGIN REQUIRED SCREEN
 // =====================================================
@@ -967,4 +967,3 @@ class LoginRequiredScreen extends StatelessWidget {
     return const EntryScreen();
   }
 }
-          
