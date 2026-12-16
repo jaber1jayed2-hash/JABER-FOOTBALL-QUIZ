@@ -51,6 +51,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
     {'name': 'GRANDMASTER', 'xp': 50100},
   ];
 
+  Future<Map<String, dynamic>?>? _profileFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _profileFuture = _loadProfile();
+  }
+
+  Future<void> _refreshProfile() async {
+    final future = _loadProfile();
+    if (mounted) {
+      setState(() {
+        _profileFuture = future;
+      });
+    }
+    try {
+      await future;
+    } catch (_) {
+      // FutureBuilder displays the existing error state.
+    }
+  }
+
   Map<String, dynamic> _getRank(int xp) {
     int index = 0;
 
@@ -270,7 +292,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       if (!mounted) return;
 
-      setState(() {});
+      await _refreshProfile();
 
       _showMessage('নিকনেম সফলভাবে পরিবর্তন হয়েছে।');
     } on PostgrestException catch (e) {
@@ -326,13 +348,122 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       if (!mounted) return;
 
-      setState(() {});
+      await _refreshProfile();
 
       _showMessage('প্রোফাইল ছবি পরিবর্তন হয়েছে।');
     } catch (e) {
       if (!mounted) return;
       _showMessage('ছবি আপলোড করা যায়নি: $e');
     }
+  }
+
+  Future<void> _sendPasswordResetLink() async {
+    final email = supabase.auth.currentUser?.email?.trim() ?? '';
+
+    if (email.isEmpty) {
+      _showMessage('আপনার অ্যাকাউন্টে কোনো ইমেইল পাওয়া যায়নি।');
+      return;
+    }
+
+    try {
+      await supabase.auth.resetPasswordForEmail(email);
+      if (!mounted) return;
+      _showMessage('পাসওয়ার্ড রিসেট লিংক আপনার ইমেইলে পাঠানো হয়েছে।');
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      _showMessage('রিসেট লিংক পাঠানো যায়নি: ${e.message}');
+    } catch (_) {
+      if (!mounted) return;
+      _showMessage('রিসেট লিংক পাঠাতে সমস্যা হয়েছে। আবার চেষ্টা করুন।');
+    }
+  }
+
+  Future<void> _openManageAccount() async {
+    final email = supabase.auth.currentUser?.email?.trim() ?? 'ইমেইল পাওয়া যায়নি';
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.manage_accounts, color: green, size: 27),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Manage Account',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 21,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close, color: Colors.white70),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'আপনার অ্যাকাউন্টের ইমেইল',
+                  style: TextStyle(color: Colors.white60, fontSize: 13),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: background,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white12),
+                  ),
+                  child: Text(
+                    email,
+                    style: const TextStyle(color: Colors.white, fontSize: 15),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: email == 'ইমেইল পাওয়া যায়নি'
+                        ? null
+                        : () async {
+                            Navigator.pop(sheetContext);
+                            await _sendPasswordResetLink();
+                          },
+                    icon: const Icon(Icons.mark_email_unread_outlined),
+                    label: const Text('ইমেইলে পাসওয়ার্ড রিসেট লিংক পাঠান'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: green,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'ইমেইলে আসা লিংক খুলে নতুন পাসওয়ার্ড সেট করতে পারবেন। এখানে বর্তমান পাসওয়ার্ড দিতে হবে না।',
+                  style: TextStyle(color: Colors.white60, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _logout() async {
@@ -862,88 +993,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildPerformance(int correct, int wrong) {
-    final total = correct + wrong;
-    final accuracy = total == 0 ? 0.0 : correct / total;
-
-    return _card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.analytics_outlined, color: green, size: 26),
-              SizedBox(width: 10),
-              Text(
-                'Performance Overview',
-                style: TextStyle(
-                  color: green,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 22),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Accuracy',
-                style: TextStyle(color: Colors.white70),
-              ),
-              Text(
-                '${(accuracy * 100).toStringAsFixed(1)}%',
-                style: const TextStyle(
-                  color: green,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: LinearProgressIndicator(
-              value: accuracy,
-              minHeight: 12,
-              backgroundColor: Colors.white12,
-              valueColor:
-                  const AlwaysStoppedAnimation<Color>(green),
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              Expanded(child: _miniStat('Correct', correct, green)),
-              Expanded(
-                child: _miniStat('Wrong', wrong, Colors.redAccent),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _miniStat(String title, int value, Color color) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: const TextStyle(color: Colors.white60)),
-        const SizedBox(height: 8),
-        Text(
-          '$value',
-          style: TextStyle(
-            color: color,
-            fontSize: 23,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final user = supabase.auth.currentUser;
@@ -954,7 +1003,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return SafeArea(
       child: FutureBuilder<Map<String, dynamic>?>(
-        future: _loadProfile(),
+        future: _profileFuture ??= _loadProfile(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
@@ -970,7 +1019,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const Text('Profile লোড করা যায়নি।'),
                   const SizedBox(height: 15),
                   ElevatedButton(
-                    onPressed: () => setState(() {}),
+                    onPressed: _refreshProfile,
                     child: const Text('আবার চেষ্টা করুন'),
                   ),
                 ],
@@ -1002,9 +1051,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
           final playerId = user.id.substring(0, 8).toUpperCase();
 
-          return ListView(
-            padding: const EdgeInsets.all(18),
-            children: [
+          return RefreshIndicator(
+            onRefresh: _refreshProfile,
+            color: green,
+            backgroundColor: cardColor,
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(18),
+              children: [
               Row(
                 children: [
                   const Expanded(
@@ -1015,6 +1069,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         fontSize: 27,
                         fontWeight: FontWeight.bold,
                       ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    onPressed: _openManageAccount,
+                    tooltip: 'Manage Account',
+                    icon: const Icon(
+                      Icons.manage_accounts,
+                      color: green,
+                      size: 29,
                     ),
                   ),
                 ],
@@ -1198,17 +1262,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               // Admin-gifted badges
               _buildBadges(userBadges),
 
-              _buildPerformance(correct, wrong),
-
-              OutlinedButton.icon(
-                onPressed: () => setState(() {}),
-                icon: const Icon(Icons.refresh, color: green),
-                label: const Text(
-                  'পরিসংখ্যান রিফ্রেশ করুন',
-                  style: TextStyle(color: green),
-                ),
-              ),
-
               const SizedBox(height: 15),
 
               FilledButton.icon(
@@ -1223,7 +1276,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
 
               const SizedBox(height: 30),
-            ],
+              ],
+            ),
           );
         },
       ),
