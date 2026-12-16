@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -32,10 +34,14 @@ class _EntryScreenState extends State<EntryScreen> {
   final TextEditingController _confirmPasswordController =
       TextEditingController();
 
+  StreamSubscription<AuthState>? _authSubscription;
+
   bool _showAuthForm = false;
   bool _isRegister = false;
   bool _loading = false;
   bool _obscurePassword = true;
+
+  bool _authenticatedNavigationStarted = false;
 
   String _appName = 'JABER FOOTBALL QUIZ';
   String _statusMessage = '';
@@ -43,8 +49,100 @@ class _EntryScreenState extends State<EntryScreen> {
   @override
   void initState() {
     super.initState();
+
+    // প্রথমে Auth Listener চালু করি।
+    _listenToAuthChanges();
+
+    // অ্যাপ চালুর সময় আগের Session পরীক্ষা করি।
+    _checkExistingSession();
+
+    // Admin panel থেকে App Name লোড করি।
     _loadAppName();
   }
+
+  // =========================================
+  // AUTH STATE LISTENER
+  // =========================================
+
+  void _listenToAuthChanges() {
+    _authSubscription?.cancel();
+
+    _authSubscription =
+        Supabase.instance.client.auth.onAuthStateChange.listen(
+      (data) {
+        debugPrint('ENTRY AUTH EVENT: ${data.event}');
+
+        if (data.event == AuthChangeEvent.signedIn ||
+            data.event == AuthChangeEvent.initialSession ||
+            data.event == AuthChangeEvent.tokenRefreshed) {
+          final user = data.session?.user ??
+              Supabase.instance.client.auth.currentUser;
+
+          if (user != null) {
+            _openAppAfterAuthentication();
+          }
+        }
+      },
+      onError: (error) {
+        debugPrint('ENTRY AUTH LISTENER ERROR: $error');
+      },
+    );
+  }
+
+  // =========================================
+  // CHECK EXISTING SESSION
+  // =========================================
+
+  Future<void> _checkExistingSession() async {
+    try {
+      // Supabase-এর সংরক্ষিত Session পরীক্ষা।
+      final session =
+          Supabase.instance.client.auth.currentSession;
+
+      final user =
+          Supabase.instance.client.auth.currentUser;
+
+      if (session != null && user != null) {
+        debugPrint('EXISTING SESSION FOUND');
+
+        _openAppAfterAuthentication();
+      } else {
+        debugPrint('NO EXISTING SESSION FOUND');
+      }
+    } catch (e, stackTrace) {
+      debugPrint('SESSION CHECK ERROR: $e');
+      debugPrint('$stackTrace');
+    }
+  }
+
+  // =========================================
+  // OPEN APP AFTER AUTHENTICATION
+  // =========================================
+
+  void _openAppAfterAuthentication() {
+    if (!mounted) return;
+
+    if (_authenticatedNavigationStarted) return;
+
+    if (widget.onAuthenticated == null) return;
+
+    final user =
+        Supabase.instance.client.auth.currentUser;
+
+    if (user == null) return;
+
+    // একই ব্যবহারকারীর জন্য একবারই Navigation হবে।
+    _authenticatedNavigationStarted = true;
+
+    debugPrint('AUTHENTICATION SUCCESS');
+    debugPrint('OPENING APP SHELL');
+
+    widget.onAuthenticated!.call();
+  }
+
+  // =========================================
+  // LOAD APP NAME
+  // =========================================
 
   Future<void> _loadAppName() async {
     try {
@@ -68,7 +166,13 @@ class _EntryScreenState extends State<EntryScreen> {
     }
   }
 
+  // =========================================
+  // SUBMIT AUTH
+  // =========================================
+
   Future<void> _submitAuth() async {
+    if (_loading) return;
+
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     final confirmPassword = _confirmPasswordController.text;
@@ -111,7 +215,8 @@ class _EntryScreenState extends State<EntryScreen> {
 
         if (response.session != null) {
           _showMessage('অ্যাকাউন্ট তৈরি হয়েছে।');
-          widget.onAuthenticated?.call();
+
+          _openAppAfterAuthentication();
         } else {
           setState(() {
             _statusMessage =
@@ -120,15 +225,18 @@ class _EntryScreenState extends State<EntryScreen> {
           });
         }
       } else {
-        await _auth.signIn(
+        final response = await _auth.signIn(
           email: email,
           password: password,
         );
 
         if (!mounted) return;
 
-        _showMessage('লগইন সফল হয়েছে।');
-        widget.onAuthenticated?.call();
+        if (response.session != null) {
+          _showMessage('লগইন সফল হয়েছে।');
+
+          _openAppAfterAuthentication();
+        }
       }
     } on AuthException catch (e) {
       if (!mounted) return;
@@ -136,7 +244,7 @@ class _EntryScreenState extends State<EntryScreen> {
       setState(() {
         _statusMessage = _friendlyAuthError(e.message);
       });
-    } catch (e) {
+    } catch (e, stackTrace) {
       if (!mounted) return;
 
       setState(() {
@@ -145,6 +253,7 @@ class _EntryScreenState extends State<EntryScreen> {
       });
 
       debugPrint('AUTH ERROR: $e');
+      debugPrint('$stackTrace');
     } finally {
       if (mounted) {
         setState(() {
@@ -153,6 +262,10 @@ class _EntryScreenState extends State<EntryScreen> {
       }
     }
   }
+
+  // =========================================
+  // FRIENDLY AUTH ERROR
+  // =========================================
 
   String _friendlyAuthError(String message) {
     final error = message.toLowerCase();
@@ -176,6 +289,10 @@ class _EntryScreenState extends State<EntryScreen> {
     return message;
   }
 
+  // =========================================
+  // SHOW MESSAGE
+  // =========================================
+
   void _showMessage(String message) {
     if (!mounted) return;
 
@@ -187,6 +304,10 @@ class _EntryScreenState extends State<EntryScreen> {
     );
   }
 
+  // =========================================
+  // OPEN AUTH FORM
+  // =========================================
+
   void _openAuthForm(bool register) {
     setState(() {
       _showAuthForm = true;
@@ -196,6 +317,10 @@ class _EntryScreenState extends State<EntryScreen> {
       _confirmPasswordController.clear();
     });
   }
+
+  // =========================================
+  // BACK TO ENTRY
+  // =========================================
 
   void _backToEntry() {
     setState(() {
@@ -209,11 +334,18 @@ class _EntryScreenState extends State<EntryScreen> {
 
   @override
   void dispose() {
+    _authSubscription?.cancel();
+
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+
     super.dispose();
   }
+
+  // =========================================
+  // BUILD
+  // =========================================
 
   @override
   Widget build(BuildContext context) {
@@ -237,6 +369,10 @@ class _EntryScreenState extends State<EntryScreen> {
       ),
     );
   }
+
+  // =========================================
+  // ENTRY PAGE
+  // =========================================
 
   Widget _buildEntryPage() {
     return Column(
@@ -325,6 +461,10 @@ class _EntryScreenState extends State<EntryScreen> {
     );
   }
 
+  // =========================================
+  // ENTRY SECTION
+  // =========================================
+
   Widget _buildSection({
     required String title,
     required String description,
@@ -394,6 +534,10 @@ class _EntryScreenState extends State<EntryScreen> {
       ),
     );
   }
+
+  // =========================================
+  // AUTH FORM
+  // =========================================
 
   Widget _buildAuthForm() {
     return Column(
@@ -476,6 +620,7 @@ class _EntryScreenState extends State<EntryScreen> {
 
         if (_isRegister) ...[
           const SizedBox(height: 16),
+
           _buildInput(
             controller: _confirmPasswordController,
             label: 'Confirm Password',
@@ -486,6 +631,7 @@ class _EntryScreenState extends State<EntryScreen> {
 
         if (_statusMessage.isNotEmpty) ...[
           const SizedBox(height: 18),
+
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(13),
@@ -564,6 +710,10 @@ class _EntryScreenState extends State<EntryScreen> {
       ],
     );
   }
+
+  // =========================================
+  // INPUT FIELD
+  // =========================================
 
   Widget _buildInput({
     required TextEditingController controller,
